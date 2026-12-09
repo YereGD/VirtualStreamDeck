@@ -6,10 +6,11 @@ mod config;
 mod hotkeys;
 mod text_input;
 mod theme;
+mod tray;
 
 use config::{Action, Button, Config, MediaKey};
 use gpui::{
-    Animation, AnimationExt, App, Bounds, Context, Div, Entity, FocusHandle, Focusable, KeyDownEvent, SharedString, Stateful, Window,
+    Animation, AnimationExt, App, Bounds, Context, Global, QuitMode, Div, Entity, FocusHandle, Focusable, KeyDownEvent, SharedString, Stateful, Window,
     WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 use gpui_platform::application;
@@ -21,6 +22,7 @@ const EDITOR_W: f32 = 380.;
 /// Por debajo de este ancho de ventana el editor ocupa toda la vista.
 const NARROW_W: f32 = 820.;
 use text_input::TextInput;
+use tray::{Tray, TrayCommand};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -73,6 +75,7 @@ struct Editor {
 struct StreamDeck {
     config: Config,
     hotkeys: Option<Hotkeys>,
+    tray: Option<Tray>,
     flash: Option<(usize, Instant)>,
     status: SharedString,
     focus_handle: FocusHandle,
@@ -108,6 +111,8 @@ impl StreamDeck {
             }
         };
 
+        let tray = Tray::new(config.start_active, config.start_hidden).ok();
+
         // Bucle que lee los eventos globales y los aplica en el hilo de la UI.
         cx.spawn(async move |this, cx| {
             loop {
@@ -120,6 +125,7 @@ impl StreamDeck {
         Self {
             config,
             hotkeys,
+            tray,
             flash: None,
             status: status.into(),
             focus_handle: cx.focus_handle(),
@@ -152,6 +158,26 @@ impl StreamDeck {
                 KeyEvent::Button(i) => self.trigger(i, cx),
             }
         }
+        let commands = self.tray.as_ref().map(|t| t.drain()).unwrap_or_default();
+        for c in commands {
+            match c {
+                TrayCommand::Show => cx.defer(show_window),
+                TrayCommand::ToggleCapture => self.toggle(cx),
+                TrayCommand::ToggleStartHidden => {
+                    self.config.start_hidden = !self.config.start_hidden;
+                    if let Some(t) = &self.tray {
+                        t.set_start_hidden(self.config.start_hidden);
+                    }
+                    self.apply_config(if self.config.start_hidden {
+                        "La app arrancará oculta en la bandeja"
+                    } else {
+                        "La app arrancará con la ventana abierta"
+                    });
+                    cx.notify();
+                }
+                TrayCommand::Quit => cx.quit(),
+            }
+        }
         if let Some((_, t)) = self.flash {
             if t.elapsed() > Duration::from_millis(250) {
                 self.flash = None;
@@ -169,6 +195,9 @@ impl StreamDeck {
         if let Some(h) = self.hotkeys.as_mut() {
             let errors = h.set_active(next);
             self.report(if next { "Captura activada" } else { "Captura desactivada" }, errors);
+        }
+        if let Some(t) = &self.tray {
+            t.set_capture(self.active());
         }
         cx.notify();
     }
@@ -733,20 +762,45 @@ fn install_panic_log() {
     }));
 }
 
+/// La vista vive aunque se cierre la ventana (la app sigue en la bandeja).
+struct Deck(Entity<StreamDeck>);
+impl Global for Deck {}
+
+/// Muestra la ventana: la trae al frente si existe o la vuelve a abrir.
+fn show_window(cx: &mut App) {
+    if let Some(window) = cx.windows().first().copied() {
+        let _ = window.update(cx, |_, window, _| window.activate_window());
+        cx.activate(true);
+        return;
+    }
+    let deck = cx.global::<Deck>().0.clone();
+    let bounds = Bounds::centered(None, size(px(1100.), px(640.)), cx);
+    cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(480.), px(400.))),
+            ..Default::default()
+        },
+        move |_, _| deck,
+    )
+    .detach_and_log_err(cx);
+    cx.activate(true);
+}
+
 fn main() {
     install_panic_log();
     application().run(|cx: &mut App| {
         text_input::bind_keys(cx);
-        let bounds = Bounds::centered(None, size(px(1100.), px(640.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(480.), px(400.))),
-                ..Default::default()
-            },
-            |_, cx| cx.new(StreamDeck::new),
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
+        let deck = cx.new(StreamDeck::new);
+        let has_tray = deck.read(cx).tray.is_some();
+        let start_hidden = deck.read(cx).config.start_hidden;
+        cx.set_global(Deck(deck));
+        if has_tray {
+            // Con bandeja, cerrar la ventana solo la oculta; se sale desde el menú.
+            cx.set_quit_mode(QuitMode::Explicit);
+        }
+        if !(has_tray && start_hidden) {
+            show_window(cx);
+        }
     });
 }

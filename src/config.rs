@@ -68,7 +68,10 @@ pub struct Config {
     /// Si la captura arranca activa.
     #[serde(default)]
     pub start_active: bool,
-    /// Exactamente 12 botones: F1..F12.
+    /// Si la app arranca oculta en la bandeja del sistema.
+    #[serde(default)]
+    pub start_hidden: bool,
+    /// Slots (12 por defecto).
     pub buttons: Vec<Button>,
 }
 
@@ -92,7 +95,7 @@ impl Default for Config {
         buttons[7].action = Action::Open {
             target: dirs::home_dir().map(|p| p.display().to_string()).unwrap_or_default(),
         };
-        Self { version: CONFIG_VERSION, toggle_hotkey: "Ctrl+Shift+F12".into(), start_active: false, buttons }
+        Self { version: CONFIG_VERSION, toggle_hotkey: "Ctrl+Shift+F12".into(), start_active: false, start_hidden: false, buttons }
     }
 }
 
