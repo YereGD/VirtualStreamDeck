@@ -553,6 +553,28 @@ impl StreamDeck {
     }
 }
 
+/// Elige columnas y alto de casilla para que `n` casillas llenen el espacio,
+/// buscando que queden lo más grandes posible y con forma razonable.
+fn fit_grid(n: usize, w: f32, h: f32) -> (u16, f32) {
+    const GAP: f32 = 12.;
+    const MIN_H: f32 = 80.;
+    let mut best = (2u16, MIN_H, f32::MIN);
+    for cols in 2..=8usize {
+        let rows = n.div_ceil(cols);
+        let tw = (w - GAP * (cols - 1) as f32) / cols as f32;
+        let th = (h - GAP * (rows - 1) as f32) / rows as f32;
+        if tw < 110. {
+            break;
+        }
+        // La casilla más grande posible sin que quede demasiado alargada.
+        let score = tw.min(th.max(MIN_H) * 1.6);
+        if score > best.2 {
+            best = (cols as u16, th.max(MIN_H), score);
+        }
+    }
+    (best.0, best.1)
+}
+
 fn slot_keys(config: &Config) -> Vec<String> {
     config.buttons.iter().map(|b| b.hotkey.clone()).collect()
 }
@@ -593,7 +615,9 @@ impl Render for StreamDeck {
         let narrow = width < NARROW_W;
         // Columnas según el espacio libre: 2 a 6, ~170 px por botón.
         let grid_w = width - 32. - if self.editor.is_some() && !narrow { EDITOR_W + 16. } else { 0. };
-        let cols = ((grid_w / 170.).floor() as u16).clamp(2, 6);
+        // Alto libre: ventana menos cabecera, pie, márgenes y separaciones.
+        let grid_h = f32::from(window.viewport_size().height) - 130.;
+        let (cols, tile_h) = fit_grid(self.config.buttons.len() + 1, grid_w, grid_h);
         let flashed = self.flash.map(|(i, _)| i);
         let editing = self.editor.as_ref().map(|e| e.index);
 
@@ -654,7 +678,7 @@ impl Render for StreamDeck {
                 };
                 div()
                     .id(("btn", i))
-                    .h(px(90.))
+                    .h(px(tile_h))
                     .flex()
                     .flex_col()
                     .justify_center()
@@ -669,7 +693,7 @@ impl Render for StreamDeck {
                     .when(is_flash, |d| d.text_color(theme::key_flash_text()))
                     .cursor_pointer()
                     .hover(|s| s.border_color(theme::accent_soft()))
-                    .child(div().text_sm().text_color(if is_flash { theme::key_flash_text() } else { theme::accent_soft() }).child(if b.hotkey.is_empty() {
+                    .child(div().text_color(if is_flash { theme::key_flash_text() } else { theme::accent_soft() }).child(if b.hotkey.is_empty() {
                         "—".to_string()
                     } else {
                         hotkeys::display_name(&b.hotkey)
@@ -694,7 +718,7 @@ impl Render for StreamDeck {
         .child(
             div()
                 .id("add-slot")
-                .h(px(90.))
+                .h(px(tile_h))
                 .flex()
                 .justify_center()
                 .items_center()
