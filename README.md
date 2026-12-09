@@ -11,7 +11,7 @@ En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Win
 - Una **tecla de activación** (por defecto `Ctrl+Shift+F12`) activa o desactiva la captura global.
 - Con la captura activa, las teclas de los slots funcionan aunque la ventana no tenga el foco y **no llegan** a la app que estés usando. Al desactivarla vuelven a funcionar con normalidad.
 - **Clic** en un slot: ejecuta su acción. **Clic derecho**: lo edita.
-- **Bandeja del sistema**: al cerrar la ventana la app sigue funcionando en la bandeja (junto al reloj). Clic en el icono para volver a abrirla; con clic derecho tienes *Mostrar*, *Captura activa*, *Iniciar oculta en la bandeja* y *Salir*.
+- **Bandeja del sistema**: al cerrar la ventana la app sigue funcionando en la bandeja (junto al reloj). Clic en el icono para volver a abrirla; con clic derecho tienes *Mostrar*, *Captura activa*, *Inicio oculto en la bandeja* y *Salir*.
 - Se empieza con 12 slots ("Slot 1"…"Slot 12"); con **+ Añadir slot** puedes crear más y desde el editor eliminarlos.
 
 ## Editor de slots

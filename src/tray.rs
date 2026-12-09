@@ -48,7 +48,7 @@ mod imp {
         pub fn new(capture_on: bool, start_hidden: bool) -> Result<Self> {
             let show = MenuItem::new("Mostrar", true, None);
             let capture = CheckMenuItem::new("Captura activa", true, capture_on, None);
-            let start_hidden = CheckMenuItem::new("Iniciar oculta en la bandeja", true, start_hidden, None);
+            let start_hidden = CheckMenuItem::new("Inicio oculto en la bandeja", true, start_hidden, None);
             let quit = MenuItem::new("Salir", true, None);
             let menu = Menu::new();
             menu.append_items(&[
