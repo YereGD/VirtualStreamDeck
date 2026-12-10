@@ -123,6 +123,12 @@ impl StreamDeck {
             self.handle_tray_command(command, cx);
         }
 
+        let audio_errors = actions::drain_audio_errors();
+        if !audio_errors.is_empty() {
+            self.set_status(audio_errors.join(" · "));
+            cx.notify();
+        }
+
         if self.flash.is_some_and(|(_, since)| since.elapsed() > FLASH_DURATION) {
             self.flash = None;
             cx.notify();

@@ -21,6 +21,7 @@ pub enum ActionKind {
     Media,
     Shortcut,
     Text,
+    Audio,
 }
 
 impl ActionKind {
@@ -33,6 +34,7 @@ impl ActionKind {
             Action::Media { .. } => Self::Media,
             Action::Shortcut { .. } => Self::Shortcut,
             Action::Text { .. } => Self::Text,
+            Action::PlayAudio { .. } | Action::StopAudio => Self::Audio,
         }
     }
 }
@@ -48,12 +50,14 @@ pub struct SlotDraft {
     pub media: MediaKey,
     /// Intérprete elegido si `kind` es `Shell`.
     pub powershell: bool,
+    /// Si `kind` es `Audio`: parar todos los sonidos en vez de reproducir.
+    pub stop_audio: bool,
 }
 
 /// Campos de texto del editor.
 ///
 /// `main` cambia de significado según el tipo de acción: destino (Abrir),
-/// programa, comando, atajo o texto. `args` solo se usa con Programa.
+/// programa, comando, atajo, texto o archivo de audio. `args` solo se usa con Programa.
 pub struct EditorInputs {
     pub label: Entity<TextInput>,
     pub main: Entity<TextInput>,
@@ -82,7 +86,10 @@ impl StreamDeck {
             Action::Shell { command, .. } => (command.clone(), String::new()),
             Action::Shortcut { keys } => (keys.clone(), String::new()),
             Action::Text { text } => (text.clone(), String::new()),
-            Action::None | Action::Media { .. } => (String::new(), String::new()),
+            Action::PlayAudio { source } => (source.clone(), String::new()),
+            Action::None | Action::Media { .. } | Action::StopAudio => {
+                (String::new(), String::new())
+            }
         };
         self.inputs.label.update(cx, |input, cx| {
             input.set_placeholder(&format!("Slot {}", index + 1));
@@ -103,6 +110,7 @@ impl StreamDeck {
                 _ => MediaKey::PlayPause,
             },
             powershell: matches!(button.action, Action::Shell { powershell: true, .. }),
+            stop_audio: matches!(button.action, Action::StopAudio),
         });
 
         window.focus(&self.inputs.label.read(cx).focus_handle(cx), cx);
@@ -176,6 +184,28 @@ impl StreamDeck {
             ActionKind::Shortcut => Action::Shortcut { keys: main },
             // El texto se escribe tal cual, con sus espacios.
             ActionKind::Text => Action::Text { text: main_raw },
+            ActionKind::Audio if draft.stop_audio => Action::StopAudio,
+            ActionKind::Audio => Action::PlayAudio { source: main },
         })
+    }
+
+    /// Abre el selector de archivos y pone la ruta elegida en el campo principal.
+    pub fn pick_audio_file(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Elegir sonido".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |this, cx| {
+                let text = path.display().to_string();
+                this.inputs.main.update(cx, |input, cx| input.set_text(&text, cx));
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }

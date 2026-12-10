@@ -12,7 +12,7 @@ use gpui::{
 use std::time::Duration;
 
 /// Tipos de acción en el orden en que se muestran.
-const ACTION_KINDS: [(ActionKind, &str); 7] = [
+const ACTION_KINDS: [(ActionKind, &str); 8] = [
     (ActionKind::None, "Ninguna"),
     (ActionKind::Open, "Abrir"),
     (ActionKind::Command, "Programa"),
@@ -20,6 +20,7 @@ const ACTION_KINDS: [(ActionKind, &str); 7] = [
     (ActionKind::Media, "Multimedia"),
     (ActionKind::Shortcut, "Atajo"),
     (ActionKind::Text, "Texto"),
+    (ActionKind::Audio, "Audio"),
 ];
 
 const MEDIA_KEYS: [(MediaKey, &str); 7] = [
@@ -119,6 +120,12 @@ impl StreamDeck {
                     .child(field_label("Tecla multimedia"))
                     .child(render_media_picker(draft.media, cx));
             }
+            ActionKind::Audio if draft.stop_audio => {
+                return fields
+                    .child(render_audio_mode_picker(true, cx))
+                    .child(hint("Corta todos los sonidos que estén sonando."));
+            }
+            ActionKind::Audio => ("Archivo de audio o vídeo", "C:\\sonidos\\aplauso.mp3"),
             ActionKind::Open => (
                 "URL, archivo, carpeta o protocolo",
                 "https://…  ·  C:\\ruta\\archivo  ·  spotify:",
@@ -129,7 +136,10 @@ impl StreamDeck {
             ActionKind::Text => ("Texto a escribir", "Hola, ¿qué tal?"),
         };
         self.inputs.main.update(cx, |input, _| input.set_placeholder(placeholder));
-        let fields = fields.child(field_label(label)).child(self.inputs.main.clone());
+        let fields = fields
+            .when(draft.kind == ActionKind::Audio, |f| f.child(render_audio_mode_picker(false, cx)))
+            .child(field_label(label))
+            .child(self.inputs.main.clone());
 
         match draft.kind {
             ActionKind::Command => {
@@ -144,6 +154,15 @@ impl StreamDeck {
                 ))
             }
             ActionKind::Shell => fields.child(render_shell_picker(draft.powershell, cx)),
+            ActionKind::Audio => fields
+                .child(
+                    button("audio-file", "Elegir archivo…", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_audio_file(cx))),
+                )
+                .child(hint(
+                    "mp3, wav, ogg, flac, m4a o mp4 (de un vídeo suena solo el audio). \
+                     Pulsar otra vez superpone el sonido.",
+                )),
             _ => fields,
         }
     }
@@ -172,6 +191,21 @@ fn render_shell_picker(powershell: bool, cx: &mut Context<StreamDeck>) -> Div {
     div().flex().gap_2().child(choice("sh-cmd", "cmd", false, cx)).child(choice(
         "sh-ps",
         "PowerShell",
+        true,
+        cx,
+    ))
+}
+
+/// Reproducir este sonido / Parar todos los sonidos.
+fn render_audio_mode_picker(stop: bool, cx: &mut Context<StreamDeck>) -> Div {
+    let choice = |id: &'static str, label: &str, value: bool, cx: &mut Context<StreamDeck>| {
+        button(id, label, stop == value).on_click(
+            cx.listener(move |this, _, _, cx| this.update_draft(cx, |d| d.stop_audio = value)),
+        )
+    };
+    div().flex().gap_2().child(choice("audio-play", "Reproducir", false, cx)).child(choice(
+        "audio-stop",
+        "Parar todos los sonidos",
         true,
         cx,
     ))

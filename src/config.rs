@@ -82,6 +82,10 @@ pub enum Action {
     Shortcut { keys: String },
     /// Escribe un texto.
     Text { text: String },
+    /// Reproduce un archivo de audio (o el audio de un vídeo).
+    PlayAudio { source: String },
+    /// Corta todos los sonidos que estén sonando.
+    StopAudio,
 }
 
 /// Teclas multimedia disponibles.
@@ -258,6 +262,19 @@ mod tests {
         assert_eq!(config.version, CONFIG_VERSION);
         assert_eq!(config.buttons[0].hotkey, "F1");
         assert_eq!(config.buttons[0].name(0), "Slot 1");
+    }
+
+    #[test]
+    fn audio_actions_roundtrip() {
+        let mut config = Config::default();
+        config.buttons[0].action = Action::PlayAudio { source: r"C:\sonidos\a.mp3".into() };
+        config.buttons[1].action = Action::StopAudio;
+        let text = toml::to_string_pretty(&config).unwrap();
+        let back: Config = toml::from_str(&text).unwrap();
+        assert!(
+            matches!(&back.buttons[0].action, Action::PlayAudio { source } if source.ends_with("a.mp3"))
+        );
+        assert!(matches!(back.buttons[1].action, Action::StopAudio));
     }
 
     #[test]

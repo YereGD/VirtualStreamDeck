@@ -25,6 +25,7 @@ En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Win
   - *Multimedia*: play/pausa, siguiente, anterior, stop, volumen, silenciar (controla Spotify aunque no tenga el foco)
   - *Atajo*: combinación de teclas (se puede grabar)
   - *Texto*: escribe un texto
+  - *Audio*: reproduce un archivo de sonido dentro de la app, sin abrir ningún reproductor (mp3, wav, ogg, flac, m4a, mp4; de un vídeo suena solo el audio). *Elegir archivo…* abre el selector. Pulsar otra vez superpone el sonido; la opción *Parar todos los sonidos* los corta.
 - *Probar* ejecuta sin guardar; *Guardar* escribe la configuración.
 
 La configuración se guarda en `%APPDATA%\virtual-streamdeck\config.toml`. Si la app se cierra inesperadamente, el error queda en `error.log` en esa misma carpeta.
@@ -45,7 +46,8 @@ src/
 ├── config.rs          Modelo (Config, Button, Action) + leer/guardar/migrar TOML
 ├── actions/           Ejecutar acciones
 │   ├── process.rs       abrir, programa, comando (cmd/PowerShell)
-│   └── keyboard.rs      teclas multimedia, atajos y texto (enigo)
+│   ├── keyboard.rs      teclas multimedia, atajos y texto (enigo)
+│   └── audio.rs         reproducir archivos de sonido (rodio)
 ├── input/             Teclado
 │   ├── hotkeys.rs       registrar teclas globales y leer sus pulsaciones
 │   └── keys.rs          pulsación → "Ctrl+F5", y º/ñ/ç según el teclado
