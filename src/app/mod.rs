@@ -14,6 +14,7 @@ pub use editor::{ActionKind, EditorInputs, SlotDraft};
 pub use recording::Recording;
 
 use crate::actions;
+use crate::autostart;
 use crate::config::{Button, Config};
 use crate::input::{HotkeyEvent, Hotkeys, keys};
 use crate::tray::{Tray, TrayCommand};
@@ -75,7 +76,8 @@ impl StreamDeck {
             }
         };
 
-        let tray = Tray::new(config.start_active, config.start_hidden).ok();
+        let tray =
+            Tray::new(config.start_active, config.start_hidden, autostart::is_enabled()).ok();
 
         Self::spawn_poll_loop(cx);
 
@@ -133,6 +135,7 @@ impl StreamDeck {
             TrayCommand::Show => cx.defer(window::show),
             TrayCommand::ToggleCapture => self.toggle_capture(cx),
             TrayCommand::ToggleStartHidden => self.toggle_start_hidden(cx),
+            TrayCommand::ToggleAutostart => self.toggle_autostart(cx),
             TrayCommand::Quit => cx.quit(),
         }
     }
@@ -206,6 +209,21 @@ impl StreamDeck {
         } else {
             "La app arrancará con la ventana abierta"
         });
+        cx.notify();
+    }
+
+    /// Añade o quita la app de las aplicaciones de arranque de Windows.
+    fn toggle_autostart(&mut self, cx: &mut Context<Self>) {
+        let on = !autostart::is_enabled();
+        match autostart::set_enabled(on) {
+            Ok(()) if on => self.set_status("La app arrancará con Windows"),
+            Ok(()) => self.set_status("La app ya no arrancará con Windows"),
+            Err(e) => self.set_status(format!("Arrancar con Windows: {e:#}")),
+        }
+        // Se vuelve a leer: la casilla muestra lo que de verdad hay en el registro.
+        if let Some(tray) = &self.tray {
+            tray.set_autostart(autostart::is_enabled());
+        }
         cx.notify();
     }
 

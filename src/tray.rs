@@ -1,7 +1,7 @@
 //! Icono en la bandeja del sistema (Windows y macOS).
 //!
 //! Al cerrar la ventana la app sigue viva aquí. Menú: Mostrar, captura,
-//! iniciar oculta y Salir. Clic izquierdo en el icono = mostrar.
+//! iniciar oculta, arrancar con Windows y Salir. Clic izquierdo en el icono = mostrar.
 
 /// Lo que el usuario pidió desde la bandeja.
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
@@ -10,6 +10,7 @@ pub enum TrayCommand {
     Show,
     ToggleCapture,
     ToggleStartHidden,
+    ToggleAutostart,
     Quit,
 }
 
@@ -27,6 +28,7 @@ mod imp {
         show: MenuItem,
         capture: CheckMenuItem,
         start_hidden: CheckMenuItem,
+        autostart: CheckMenuItem,
         quit: MenuItem,
     }
 
@@ -47,11 +49,14 @@ mod imp {
 
     impl Tray {
         /// Debe crearse en el hilo principal.
-        pub fn new(capture_on: bool, start_hidden: bool) -> Result<Self> {
+        pub fn new(capture_on: bool, start_hidden: bool, autostart_on: bool) -> Result<Self> {
             let show = MenuItem::new("Mostrar", true, None);
             let capture = CheckMenuItem::new("Captura activa", true, capture_on, None);
             let start_hidden =
                 CheckMenuItem::new("Inicio oculto en la bandeja", true, start_hidden, None);
+            // Solo Windows sabe arrancarla (ver `crate::autostart`).
+            let autostart =
+                CheckMenuItem::new("Arrancar con Windows", cfg!(windows), autostart_on, None);
             let quit = MenuItem::new("Salir", true, None);
             let menu = Menu::new();
             menu.append_items(&[
@@ -59,6 +64,7 @@ mod imp {
                 &PredefinedMenuItem::separator(),
                 &capture,
                 &start_hidden,
+                &autostart,
                 &PredefinedMenuItem::separator(),
                 &quit,
             ])?;
@@ -68,7 +74,7 @@ mod imp {
                 .with_tooltip(tooltip(capture_on))
                 .with_icon(load_icon()?)
                 .build()?;
-            Ok(Self { icon, show, capture, start_hidden, quit })
+            Ok(Self { icon, show, capture, start_hidden, autostart, quit })
         }
 
         pub fn set_capture(&self, on: bool) {
@@ -78,6 +84,10 @@ mod imp {
 
         pub fn set_start_hidden(&self, on: bool) {
             self.start_hidden.set_checked(on);
+        }
+
+        pub fn set_autostart(&self, on: bool) {
+            self.autostart.set_checked(on);
         }
 
         pub fn drain(&self) -> Vec<TrayCommand> {
@@ -103,6 +113,8 @@ mod imp {
                     out.push(TrayCommand::ToggleCapture);
                 } else if id == self.start_hidden.id() {
                     out.push(TrayCommand::ToggleStartHidden);
+                } else if id == self.autostart.id() {
+                    out.push(TrayCommand::ToggleAutostart);
                 } else if id == self.quit.id() {
                     out.push(TrayCommand::Quit);
                 }
@@ -125,11 +137,12 @@ mod imp {
     pub struct Tray;
 
     impl Tray {
-        pub fn new(_capture_on: bool, _start_hidden: bool) -> Result<Self> {
+        pub fn new(_capture_on: bool, _start_hidden: bool, _autostart_on: bool) -> Result<Self> {
             bail!("bandeja del sistema no soportada en esta plataforma")
         }
         pub fn set_capture(&self, _on: bool) {}
         pub fn set_start_hidden(&self, _on: bool) {}
+        pub fn set_autostart(&self, _on: bool) {}
         pub fn drain(&self) -> Vec<TrayCommand> {
             Vec::new()
         }
