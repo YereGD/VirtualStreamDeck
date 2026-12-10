@@ -7,10 +7,10 @@ use std::ops::Range;
 
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity,
-    EntityInputHandler, FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point,
-    ShapedLine, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions,
-    div, fill, hsla, point, prelude::*, px, relative, size,
+    EntityInputHandler, FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine,
+    SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div, fill, hsla,
+    point, prelude::*, px, relative, size,
 };
 use unicode_segmentation::*;
 
@@ -42,10 +42,26 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", Right, Some("TextInput")),
         KeyBinding::new("shift-left", SelectLeft, Some("TextInput")),
         KeyBinding::new("shift-right", SelectRight, Some("TextInput")),
-        KeyBinding::new(if cfg!(target_os = "macos") { "cmd-a" } else { "ctrl-a" }, SelectAll, Some("TextInput")),
-        KeyBinding::new(if cfg!(target_os = "macos") { "cmd-v" } else { "ctrl-v" }, Paste, Some("TextInput")),
-        KeyBinding::new(if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" }, Copy, Some("TextInput")),
-        KeyBinding::new(if cfg!(target_os = "macos") { "cmd-x" } else { "ctrl-x" }, Cut, Some("TextInput")),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") { "cmd-a" } else { "ctrl-a" },
+            SelectAll,
+            Some("TextInput"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") { "cmd-v" } else { "ctrl-v" },
+            Paste,
+            Some("TextInput"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" },
+            Copy,
+            Some("TextInput"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") { "cmd-x" } else { "ctrl-x" },
+            Cut,
+            Some("TextInput"),
+        ),
         KeyBinding::new("home", Home, Some("TextInput")),
         KeyBinding::new("end", End, Some("TextInput")),
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, Some("TextInput")),
@@ -196,11 +212,7 @@ impl TextInput {
     }
 
     fn cursor_offset(&self) -> usize {
-        if self.selection_reversed {
-            self.selected_range.start
-        } else {
-            self.selected_range.end
-        }
+        if self.selection_reversed { self.selected_range.start } else { self.selected_range.end }
     }
 
     fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
@@ -382,9 +394,7 @@ impl EntityInputHandler for TextInput {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Range<usize>> {
-        self.marked_range
-            .as_ref()
-            .map(|range| self.range_to_utf16(range))
+        self.marked_range.as_ref().map(|range| self.range_to_utf16(range))
     }
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -467,14 +477,8 @@ impl EntityInputHandler for TextInput {
         }
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
-            point(
-                bounds.left() + last_layout.x_for_index(range.start),
-                bounds.top(),
-            ),
-            point(
-                bounds.left() + last_layout.x_for_index(range.end),
-                bounds.bottom(),
-            ),
+            point(bounds.left() + last_layout.x_for_index(range.start), bounds.top()),
+            point(bounds.left() + last_layout.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
@@ -485,9 +489,7 @@ impl EntityInputHandler for TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Bounds<Pixels>> {
-        self.bounds_for_range(range_utf16, bounds, window, cx)
-            .into_iter()
-            .collect()
+        self.bounds_for_range(range_utf16, bounds, window, cx).into_iter().collect()
     }
 
     fn character_index_for_point(
@@ -573,10 +575,7 @@ impl Element for TextElement {
         };
         let runs = if let Some(marked_range) = input.marked_range.as_ref() {
             vec![
-                TextRun {
-                    len: marked_range.start,
-                    ..run.clone()
-                },
+                TextRun { len: marked_range.start, ..run.clone() },
                 TextRun {
                     len: marked_range.end - marked_range.start,
                     underline: Some(UnderlineStyle {
@@ -586,10 +585,7 @@ impl Element for TextElement {
                     }),
                     ..run.clone()
                 },
-                TextRun {
-                    len: display_text.len() - marked_range.end,
-                    ..run
-                },
+                TextRun { len: display_text.len() - marked_range.end, ..run },
             ]
             .into_iter()
             .filter(|run| run.len > 0)
@@ -599,9 +595,7 @@ impl Element for TextElement {
         };
 
         let font_size = style.font_size.to_pixels(window.rem_size());
-        let line = window
-            .text_system()
-            .shape_line(display_text, font_size, &runs, None);
+        let line = window.text_system().shape_line(display_text, font_size, &runs, None);
 
         let cursor_pos = line.x_for_index(cursor);
         let (selection, cursor) = if selected_range.is_empty() {
@@ -619,25 +613,18 @@ impl Element for TextElement {
             (
                 Some(fill(
                     Bounds::from_corners(
-                        point(
-                            bounds.left() + line.x_for_index(selected_range.start),
-                            bounds.top(),
-                        ),
+                        point(bounds.left() + line.x_for_index(selected_range.start), bounds.top()),
                         point(
                             bounds.left() + line.x_for_index(selected_range.end),
                             bounds.bottom(),
                         ),
                     ),
-                    crate::theme::selection(),
+                    crate::ui::theme::selection(),
                 )),
                 None,
             )
         };
-        PrepaintState {
-            line: Some(line),
-            cursor,
-            selection,
-        }
+        PrepaintState { line: Some(line), cursor, selection }
     }
 
     fn paint(
@@ -660,15 +647,8 @@ impl Element for TextElement {
             window.paint_quad(selection)
         }
         let line = prepaint.line.take().unwrap();
-        line.paint(
-            bounds.origin,
-            window.line_height(),
-            gpui::TextAlign::Left,
-            None,
-            window,
-            cx,
-        )
-        .unwrap();
+        line.paint(bounds.origin, window.line_height(), gpui::TextAlign::Left, None, window, cx)
+            .unwrap();
 
         if focus_handle.is_focused(window)
             && let Some(cursor) = prepaint.cursor.take()
@@ -718,8 +698,8 @@ impl Render for TextInput {
                     .py(px(6.))
                     .rounded_md()
                     .border_1()
-                    .border_color(crate::theme::input_border())
-                    .bg(crate::theme::input_bg())
+                    .border_color(crate::ui::theme::input_border())
+                    .bg(crate::ui::theme::input_bg())
                     .overflow_hidden()
                     .child(TextElement { input: cx.entity() }),
             )
@@ -732,7 +712,6 @@ impl Focusable for TextInput {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
 
@@ -740,7 +719,8 @@ mod tests {
     fn key_bindings_parse() {
         // KeyBinding::new hace unwrap: si alguna combinación no es válida, panic al arrancar.
         let src = include_str!("text_input.rs");
-        let bind_fn = &src[src.find("pub fn bind_keys").unwrap()..src.find("pub struct TextInput").unwrap()];
+        let bind_fn =
+            &src[src.find("pub fn bind_keys").unwrap()..src.find("pub struct TextInput").unwrap()];
         let mut n = 0;
         for part in bind_fn.split('"').skip(1).step_by(2) {
             if part == "TextInput" {

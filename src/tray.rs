@@ -18,7 +18,9 @@ mod imp {
     use super::TrayCommand;
     use anyhow::Result;
     use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-    use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use tray_icon::{
+        Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
+    };
 
     pub struct Tray {
         icon: TrayIcon,
@@ -48,7 +50,8 @@ mod imp {
         pub fn new(capture_on: bool, start_hidden: bool) -> Result<Self> {
             let show = MenuItem::new("Mostrar", true, None);
             let capture = CheckMenuItem::new("Captura activa", true, capture_on, None);
-            let start_hidden = CheckMenuItem::new("Inicio oculto en la bandeja", true, start_hidden, None);
+            let start_hidden =
+                CheckMenuItem::new("Inicio oculto en la bandeja", true, start_hidden, None);
             let quit = MenuItem::new("Salir", true, None);
             let menu = Menu::new();
             menu.append_items(&[
@@ -109,10 +112,7 @@ mod imp {
     }
 
     fn tooltip(capture_on: bool) -> String {
-        format!(
-            "Virtual StreamDeck — captura {}",
-            if capture_on { "activa" } else { "inactiva" }
-        )
+        format!("Virtual StreamDeck — captura {}", if capture_on { "activa" } else { "inactiva" })
     }
 }
 

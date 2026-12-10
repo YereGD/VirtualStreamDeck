@@ -35,11 +35,41 @@ Requisitos: Rust estable reciente (`rustup update stable`) y Build Tools de Visu
 cargo run --release
 ```
 
-## Estructura
-- `src/main.rs`: vista GPUI, editor y bucle de eventos.
-- `src/hotkeys.rs`: teclas globales (`global-hotkey`), grabación y traducción de teclas según la distribución.
-- `src/actions.rs`: ejecución de acciones (`enigo`, `open`, procesos).
-- `src/config.rs`: configuración TOML y migraciones.
-- `src/text_input.rs`: campo de texto (adaptado del ejemplo de GPUI).
-- `src/theme.rs`: colores.
-- `build.rs`: incrusta el icono en el `.exe`.
+## Estructura del código
+
+```
+src/
+├── main.rs            Arranque: panic log, bandeja y ventana
+├── window.rs          Abrir, reabrir y mostrar la ventana
+├── config.rs          Modelo (Config, Button, Action) + leer/guardar/migrar TOML
+├── actions/           Ejecutar acciones
+│   ├── process.rs       abrir, programa, comando (cmd/PowerShell)
+│   └── keyboard.rs      teclas multimedia, atajos y texto (enigo)
+├── input/             Teclado
+│   ├── hotkeys.rs       registrar teclas globales y leer sus pulsaciones
+│   └── keys.rs          pulsación → "Ctrl+F5", y º/ñ/ç según el teclado
+├── tray.rs            Icono y menú de la bandeja del sistema
+├── app/               Estado y lógica (sin dibujar)
+│   ├── mod.rs           StreamDeck: captura, ejecutar slots, añadir/eliminar
+│   ├── editor.rs        borrador del slot en edición, guardar y probar
+│   └── recording.rs     grabar una tecla pulsándola
+└── ui/                Dibujo de la vista
+    ├── mod.rs           layout general
+    ├── header.rs        título, captura y tecla de activación
+    ├── grid.rs          cuadrícula de slots (se adapta al tamaño)
+    ├── editor_panel.rs  panel de edición
+    ├── widgets.rs       botones y etiquetas reutilizables
+    ├── theme.rs         colores
+    └── text_input.rs    campo de texto
+```
+
+### Flujo
+1. `main` crea la vista `StreamDeck` (`app`), que carga la config, registra las teclas globales (`input`) y crea la bandeja (`tray`).
+2. Cada 15 ms `StreamDeck::poll` recoge las pulsaciones globales y los clics de la bandeja.
+3. Una pulsación de un slot llama a `actions::run` con su `Action`.
+4. Al editar, los cambios van a un borrador (`SlotDraft`); al guardar se copian a `Config`, se escribe el TOML y se vuelven a registrar las teclas.
+5. `ui` solo lee el estado y llama a métodos de `StreamDeck` desde los clics.
+
+Las dependencias van en un solo sentido: `ui → app → (actions, input, tray, config)`.
+
+`build.rs` incrusta el icono en el `.exe`.
