@@ -9,9 +9,9 @@ use gpui::{
     App, Bounds, Entity, Global, Pixels, Size, WindowBounds, WindowOptions, prelude::*, px, size,
 };
 
-/// Tamaño inicial: cabe el panel de edición completo (≈540 px de alto en su
-/// caso más largo) más cabecera y barra de estado, sin scroll.
-const DEFAULT_SIZE: (f32, f32) = (1200., 675.);
+/// Tamaño inicial: el mínimo en el que cabe el panel de edición completo (su
+/// caso más largo) más cabecera y barra de estado, sin scroll. Ajustado a mano.
+const DEFAULT_SIZE: (f32, f32) = (1200., 680.);
 /// Fracción máxima de la pantalla que ocupa la ventana al abrirse.
 const MAX_SCREEN_FRACTION: f32 = 0.9;
 const MIN_SIZE: (f32, f32) = (480., 400.);
