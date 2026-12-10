@@ -12,6 +12,7 @@ mod color_picker;
 mod editor;
 mod recording;
 
+pub use crate::file_dialog::PathKind;
 pub use color_picker::{ColorPicker, PickerPart, hsv_to_rgb};
 pub use editor::{ActionKind, EditorInputs, SlotDraft};
 pub use recording::Recording;

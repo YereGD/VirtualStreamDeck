@@ -2,7 +2,7 @@
 
 use super::widgets::{button, field_label, hint};
 use super::{EDITOR_WIDTH, theme};
-use crate::app::{ActionKind, Recording, SlotDraft, StreamDeck};
+use crate::app::{ActionKind, PathKind, Recording, SlotDraft, StreamDeck};
 use crate::config::MediaKey;
 use crate::input::keys;
 use gpui::{
@@ -153,9 +153,20 @@ impl StreamDeck {
             .child(self.inputs.main.clone());
 
         match draft.kind {
-            ActionKind::Command => {
-                fields.child(field_label("Argumentos")).child(self.inputs.args.clone())
-            }
+            ActionKind::Open => fields.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(pick_button("open-file", "Elegir archivo…", PathKind::File, cx).flex_1())
+                    .child(
+                        pick_button("open-folder", "Elegir carpeta…", PathKind::Folder, cx)
+                            .flex_1(),
+                    ),
+            ),
+            ActionKind::Command => fields
+                .child(pick_button("program-file", "Elegir programa…", PathKind::Program, cx))
+                .child(field_label("Argumentos"))
+                .child(self.inputs.args.clone()),
             ActionKind::Shortcut => {
                 let recording = self.recording == Some(Recording::Shortcut);
                 fields.child(button("rec-shortcut", "Grabar atajo", recording).on_click(
@@ -166,10 +177,7 @@ impl StreamDeck {
             }
             ActionKind::Shell => fields.child(render_shell_picker(draft.powershell, cx)),
             ActionKind::Audio => fields
-                .child(
-                    button("audio-file", "Elegir archivo…", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.pick_audio_file(cx))),
-                )
+                .child(pick_button("audio-file", "Elegir archivo…", PathKind::Audio, cx))
                 .child(hint(
                     "mp3, wav, ogg, flac, m4a o mp4 (de un vídeo suena solo el audio). \
                      Pulsar otra vez superpone el sonido.",
@@ -266,6 +274,16 @@ fn plus_icon() -> Div {
         .size(px(SIZE))
         .child(bar().left_0().top(px(middle)).w(px(SIZE)).h(px(THICKNESS)))
         .child(bar().top_0().left(px(middle)).w(px(THICKNESS)).h(px(SIZE)))
+}
+
+/// Botón que abre el diálogo para elegir una ruta.
+fn pick_button(
+    id: &'static str,
+    label: &str,
+    kind: PathKind,
+    cx: &mut Context<StreamDeck>,
+) -> Stateful<Div> {
+    button(id, label, false).on_click(cx.listener(move |this, _, _, cx| this.pick_path(kind, cx)))
 }
 
 /// Muestra de color cuadrada; la elegida lleva borde blanco.

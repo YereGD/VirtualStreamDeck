@@ -52,10 +52,12 @@ src/
 │   └── audio.rs         reproducir archivos de sonido (rodio)
 ├── input/             Teclado
 │   ├── hotkeys.rs       registrar teclas globales y leer sus pulsaciones
+│   ├── f12_hook.rs      capturar F12 si Windows la reserva (depurador instalado)
 │   └── keys.rs          pulsación → "Ctrl+F5", y º/ñ/ç según el teclado
 ├── tray.rs            Icono y menú de la bandeja del sistema
 ├── autostart.rs       Arrancar con Windows (registro Run del usuario)
 ├── icons.rs           Icono del programa o archivo que abre un slot
+├── file_dialog.rs     Diálogo para elegir archivo, carpeta o programa
 ├── app/               Estado y lógica (sin dibujar)
 │   ├── mod.rs           StreamDeck: captura, ejecutar slots, añadir/eliminar
 │   ├── editor.rs        borrador del slot en edición, guardar y probar

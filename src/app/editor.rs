@@ -7,6 +7,7 @@
 use super::StreamDeck;
 use crate::actions;
 use crate::config::{Action, Button, MediaKey, format_color};
+use crate::file_dialog::{self, PathKind};
 use crate::input::hotkeys;
 use crate::ui::text_input::TextInput;
 use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Window};
@@ -200,20 +201,24 @@ impl StreamDeck {
         })
     }
 
-    /// Abre el selector de archivos y pone la ruta elegida en el campo principal.
-    pub fn pick_audio_file(&mut self, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Elegir sonido".into()),
-        });
+    /// Abre el diálogo para elegir un archivo, carpeta o programa y pone la
+    /// ruta en el campo principal. Un acceso directo elegido como programa se
+    /// cambia por su programa y sus argumentos.
+    pub fn pick_path(&mut self, kind: PathKind, cx: &mut Context<Self>) {
+        let current = self.inputs.main.read(cx).text();
+        let picked = file_dialog::pick(kind, &current, cx);
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else { return };
-            let Some(path) = paths.into_iter().next() else { return };
+            let Some(picked) = picked.await else { return };
             let _ = this.update(cx, |this, cx| {
-                let text = path.display().to_string();
-                this.inputs.main.update(cx, |input, cx| input.set_text(&text, cx));
+                this.inputs.main.update(cx, |input, cx| input.set_text(&picked.path, cx));
+                if let Some(args) = &picked.args {
+                    this.inputs.args.update(cx, |input, cx| input.set_text(args, cx));
+                }
+                if kind == PathKind::Program && file_dialog::is_shortcut(&picked.path) {
+                    this.set_status(
+                        "Ese acceso directo no apunta a un programa: usa la acción «Abrir»",
+                    );
+                }
                 cx.notify();
             });
         })
