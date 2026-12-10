@@ -69,3 +69,15 @@ pub fn capture_on() -> Rgba {
 pub fn capture_off() -> Rgba {
     rgb(0x3a3150)
 }
+
+/// Barra de título propia (Windows).
+pub fn title_bar() -> Rgba {
+    rgb(0x100b19)
+}
+pub fn title_button_hover() -> Rgba {
+    rgb(0x2e2445)
+}
+/// Rojo de Windows para el botón de cerrar.
+pub fn close_hover() -> Rgba {
+    rgb(0xc42b1c)
+}

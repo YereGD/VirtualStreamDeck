@@ -1,7 +1,8 @@
 //! Interfaz: cómo se dibuja [`StreamDeck`].
 //!
 //! ```text
-//! ┌─────────────────────────── header ───────────────────────────┐
+//! ┌──────────────────────── title_bar ───────────────── _ □ ✕ ───┐
+//! ├─────────────────────────── header ───────────────────────────┤
 //! │ ● Virtual StreamDeck        [Captura activa] [Activar con: …] │
 //! ├──────────────────── grid ──────────────────┬── editor_panel ──┤
 //! │ [F1] [F2] [F3] [F4] [F5]                   │ Editar slot N    │
@@ -11,6 +12,7 @@
 //! └──────────────────────────────────────────────────────────────┘
 //! ```
 //!
+//! - [`title_bar`]: barra de título propia (solo Windows).
 //! - [`header`], [`grid`] y [`editor_panel`]: cada zona de la ventana.
 //! - [`widgets`]: piezas pequeñas reutilizables (botones, etiquetas).
 //! - [`theme`]: colores. [`text_input`]: campo de texto.
@@ -20,10 +22,12 @@ mod grid;
 mod header;
 pub mod text_input;
 pub mod theme;
+pub mod title_bar;
 mod widgets;
 
 use crate::app::StreamDeck;
 use gpui::{Context, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*};
+use title_bar::{CUSTOM_TITLE_BAR, TITLE_BAR_HEIGHT};
 
 /// Ancho del panel de edición.
 const EDITOR_WIDTH: f32 = 380.;
@@ -45,7 +49,8 @@ impl Render for StreamDeck {
         let editor_beside_grid = self.editor.is_some() && !narrow;
         let grid_width =
             width - WINDOW_PADDING - if editor_beside_grid { EDITOR_WIDTH + BODY_GAP } else { 0. };
-        let grid_height = f32::from(viewport.height) - CHROME_HEIGHT;
+        let title_bar_height = if CUSTOM_TITLE_BAR { TITLE_BAR_HEIGHT } else { 0. };
+        let grid_height = f32::from(viewport.height) - CHROME_HEIGHT - title_bar_height;
 
         let mut body = div().flex().gap_4().flex_1().min_h_0();
         body = match &self.editor {
@@ -57,19 +62,27 @@ impl Render for StreamDeck {
             None => body.child(self.render_grid(grid_width, grid_height, cx)),
         };
 
+        let content = div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .p_4()
+            .child(self.render_header(cx))
+            .child(body)
+            .child(self.render_status_bar());
+
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::on_key_down))
             .size_full()
             .flex()
             .flex_col()
-            .gap_4()
-            .p_4()
             .bg(theme::bg())
             .text_color(theme::text())
-            .child(self.render_header(cx))
-            .child(body)
-            .child(self.render_status_bar())
+            .when(CUSTOM_TITLE_BAR, |root| root.child(self.render_title_bar(window)))
+            .child(content)
     }
 }
 

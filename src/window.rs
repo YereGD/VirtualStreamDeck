@@ -5,12 +5,15 @@
 //! puede volver a mostrar en una ventana nueva.
 
 use crate::app::StreamDeck;
+use crate::ui::title_bar::{CUSTOM_TITLE_BAR, TITLE_BAR_HEIGHT};
 use gpui::{
-    App, Bounds, Entity, Global, Pixels, Size, WindowBounds, WindowOptions, prelude::*, px, size,
+    App, Bounds, Entity, Global, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions,
+    prelude::*, px, size,
 };
 
 /// Tamaño inicial: el mínimo en el que cabe el panel de edición completo (su
 /// caso más largo) más cabecera y barra de estado, sin scroll. Ajustado a mano.
+/// No incluye la barra de título, que se suma aparte.
 const DEFAULT_SIZE: (f32, f32) = (1200., 680.);
 /// Fracción máxima de la pantalla que ocupa la ventana al abrirse.
 const MAX_SCREEN_FRACTION: f32 = 0.9;
@@ -41,6 +44,12 @@ pub fn show(cx: &mut App) {
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
+            titlebar: Some(TitlebarOptions {
+                title: Some("Virtual StreamDeck".into()),
+                // Oculta la barra del sistema: se dibuja la de `ui::title_bar`.
+                appears_transparent: CUSTOM_TITLE_BAR,
+                traffic_light_position: None,
+            }),
             ..Default::default()
         },
         move |_, _| deck,
@@ -52,6 +61,11 @@ pub fn show(cx: &mut App) {
 /// [`DEFAULT_SIZE`], reducido si la pantalla es más pequeña.
 fn initial_size(cx: &App) -> Size<Pixels> {
     let (mut width, mut height) = DEFAULT_SIZE;
+    // El tamaño de la ventana es el del área interior: si la barra de título
+    // la dibuja la app, ocupa parte de ese espacio.
+    if CUSTOM_TITLE_BAR {
+        height += TITLE_BAR_HEIGHT;
+    }
     if let Some(display) = cx.primary_display() {
         let screen = display.bounds().size;
         width = width.min(f32::from(screen.width) * MAX_SCREEN_FRACTION);

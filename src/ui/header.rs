@@ -1,6 +1,9 @@
 //! Cabecera: título, estado de la captura y tecla de activación.
+//!
+//! Con barra de título propia (Windows) el nombre de la app ya está arriba,
+//! así que aquí solo quedan los controles.
 
-use super::{theme, widgets::button};
+use super::{theme, title_bar::CUSTOM_TITLE_BAR, widgets::button};
 use crate::app::{Recording, StreamDeck};
 use crate::input::keys;
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*};
@@ -41,8 +44,16 @@ impl StreamDeck {
                 |this, _, window, cx| this.start_recording(Recording::ToggleKey, window, cx),
             ));
 
-        div().flex().flex_wrap().gap_2().justify_between().items_center().child(title).child(
-            div().flex().gap_2().items_center().child(capture_toggle).child(record_toggle_key),
-        )
+        let controls =
+            div().flex().gap_2().items_center().child(capture_toggle).child(record_toggle_key);
+
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .justify_between()
+            .items_center()
+            .when(!CUSTOM_TITLE_BAR, |header| header.child(title))
+            .child(controls)
     }
 }

@@ -55,6 +55,7 @@ src/
 │   └── recording.rs     grabar una tecla pulsándola
 └── ui/                Dibujo de la vista
     ├── mod.rs           layout general
+    ├── title_bar.rs     barra de título propia (Windows): arrastrar, _ □ ✕
     ├── header.rs        título, captura y tecla de activación
     ├── grid.rs          cuadrícula de slots (se adapta al tamaño)
     ├── editor_panel.rs  panel de edición
