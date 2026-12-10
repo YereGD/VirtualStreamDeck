@@ -12,6 +12,29 @@ pub fn panel_border() -> Rgba {
     rgb(0x362a52)
 }
 
+/// Colores que se pueden elegir para un slot (todos con texto blanco legible).
+pub const SLOT_COLORS: [(u32, &str); 9] = [
+    (0x7c3aed, "morado"),
+    (0x2563eb, "azul"),
+    (0x0891b2, "cian"),
+    (0x16a34a, "verde"),
+    (0xb45309, "ambar"),
+    (0xea580c, "naranja"),
+    (0xdc2626, "rojo"),
+    (0xdb2777, "rosa"),
+    (0x4b5563, "gris"),
+];
+
+/// Fondo de un slot con color propio: más apagado sin la captura activa,
+/// igual que los slots normales.
+pub fn key_custom(color: u32, armed: bool) -> Rgba {
+    let mut background = rgb(color);
+    if !armed {
+        background.a = 0.55;
+    }
+    background
+}
+
 /// Botones del deck.
 pub fn key_idle() -> Rgba {
     rgb(0x241c36)

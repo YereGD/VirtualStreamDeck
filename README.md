@@ -16,6 +16,7 @@ En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Win
 - Se empieza con 12 slots ("Slot 1"…"Slot 12"); con **+ Añadir slot** puedes crear más y desde el editor eliminarlos.
 
 ## Editor de slots
+- **Color** (muestras junto al título): fondo del slot. La primera es el color normal y la última, **+**, abre un selector para escoger cualquier color (cuadro de saturación/brillo, barra de tono y código `#rrggbb`). Se ve en el slot antes de guardar.
 - **Nombre** (vacío = "Slot N").
 - **Tecla**: *Grabar* y pulsa la tecla o combinación (`F5`, `Ctrl+Alt+1`, `º`…). *Quitar* lo deja solo para clic.
 - **Acción**:
@@ -27,6 +28,7 @@ En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Win
   - *Texto*: escribe un texto
   - *Audio*: reproduce un archivo de sonido dentro de la app, sin abrir ningún reproductor (mp3, wav, ogg, flac, m4a, mp4; de un vídeo suena solo el audio). *Elegir archivo…* abre el selector. Pulsar otra vez superpone el sonido; la opción *Parar todos los sonidos* los corta.
 - *Probar* ejecuta sin guardar; *Guardar* escribe la configuración.
+- Si la acción abre un programa, acceso directo, archivo o carpeta (*Programa* o *Abrir*), el slot muestra su icono.
 
 La configuración se guarda en `%APPDATA%\virtual-streamdeck\config.toml`. Si la app se cierra inesperadamente, el error queda en `error.log` en esa misma carpeta.
 
@@ -53,10 +55,12 @@ src/
 │   └── keys.rs          pulsación → "Ctrl+F5", y º/ñ/ç según el teclado
 ├── tray.rs            Icono y menú de la bandeja del sistema
 ├── autostart.rs       Arrancar con Windows (registro Run del usuario)
+├── icons.rs           Icono del programa o archivo que abre un slot
 ├── app/               Estado y lógica (sin dibujar)
 │   ├── mod.rs           StreamDeck: captura, ejecutar slots, añadir/eliminar
 │   ├── editor.rs        borrador del slot en edición, guardar y probar
-│   └── recording.rs     grabar una tecla pulsándola
+│   ├── recording.rs     grabar una tecla pulsándola
+│   └── color_picker.rs  selector de color (HSV) del editor
 └── ui/                Dibujo de la vista
     ├── mod.rs           layout general
     ├── title_bar.rs     barra de título propia (Windows): arrastrar, _ □ ✕

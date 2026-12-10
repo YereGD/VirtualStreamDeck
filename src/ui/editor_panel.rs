@@ -6,9 +6,11 @@ use crate::app::{ActionKind, Recording, SlotDraft, StreamDeck};
 use crate::config::MediaKey;
 use crate::input::keys;
 use gpui::{
-    Animation, AnimationExt, Context, Div, IntoElement, SharedString, div, ease_out_quint,
-    prelude::*, px, rgb,
+    Anchor, Animation, AnimationExt, Bounds, Context, Div, ElementId, IntoElement, Pixels,
+    SharedString, Stateful, anchored, canvas, deferred, div, ease_out_quint, point, prelude::*, px,
+    rgb, rgba,
 };
+use std::cell::Cell;
 use std::time::Duration;
 
 /// Tipos de acción en el orden en que se muestran.
@@ -54,7 +56,16 @@ impl StreamDeck {
             .border_1()
             .border_color(theme::panel_border())
             .shadow_lg()
-            .child(div().text_lg().child(format!("Editar slot {}", draft.index + 1)))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .justify_between()
+                    .items_center()
+                    .child(div().text_lg().child(format!("Editar slot {}", draft.index + 1)))
+                    .child(self.render_color_swatches(draft.color, cx)),
+            )
             .child(field_label("Nombre"))
             .child(self.inputs.label.clone())
             .child(field_label("Tecla"))
@@ -173,6 +184,101 @@ fn render_kind_picker(selected: ActionKind, cx: &mut Context<StreamDeck>) -> Div
         button(SharedString::from(format!("kind-{name}")), name, kind == selected)
             .on_click(cx.listener(move |this, _, _, cx| this.update_draft(cx, |d| d.kind = kind)))
     }))
+}
+
+/// Tamaño de cada muestra de color y separación entre ellas.
+const SWATCH_SIZE: f32 = 15.;
+const SWATCH_GAP: f32 = 4.;
+
+thread_local! {
+    /// Dónde se dibujó la muestra «+» en el último fotograma (coordenadas de
+    /// la ventana): el selector flotante se coloca justo debajo.
+    static PLUS_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+}
+
+impl StreamDeck {
+    /// Color del slot: la primera muestra es el color del tema ("sin color"),
+    /// después una por cada color de [`theme::SLOT_COLORS`] y al final «+»,
+    /// que abre el selector para escoger cualquier color.
+    fn render_color_swatches(&self, selected: Option<u32>, cx: &mut Context<Self>) -> Div {
+        let choices = std::iter::once((None, "ninguno"))
+            .chain(theme::SLOT_COLORS.iter().map(|&(color, name)| (Some(color), name)));
+        let presets: Vec<_> = choices
+            .map(|(color, name)| {
+                let is_selected = selected == color;
+                swatch(SharedString::from(format!("color-{name}")), is_selected)
+                    .bg(color.map_or(theme::key_idle(), rgb))
+                    .when(color.is_none() && !is_selected, |d| d.border_color(theme::key_border()))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.update_draft(cx, |d| d.color = color)
+                        }),
+                    )
+            })
+            .collect();
+
+        // «+»: muestra el color elegido si no es de la paleta.
+        let custom = selected.filter(|c| !theme::SLOT_COLORS.iter().any(|&(p, _)| p == *c));
+        let picker_open = self.color_picker.is_some();
+        let plus = swatch("color-custom", custom.is_some() || picker_open)
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(custom.map_or(theme::chip(), rgb))
+            .child(plus_icon())
+            .child(
+                canvas(|bounds, _, _| PLUS_BOUNDS.set(Some(bounds)), |_, _, _, _| {})
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_color_picker(cx)))
+            .when_some(self.color_picker.zip(PLUS_BOUNDS.get()), |d, (picker, plus)| {
+                // Esquina superior derecha del selector bajo la esquina inferior derecha de «+».
+                let corner = point(plus.right(), plus.bottom() + px(6.));
+                d.child(
+                    deferred(
+                        anchored()
+                            .position(corner)
+                            .anchor(Anchor::TopRight)
+                            .snap_to_window_with_margin(px(8.))
+                            .child(self.render_color_popover(&picker, cx)),
+                    )
+                    .with_priority(1),
+                )
+            });
+
+        div().flex().gap(px(SWATCH_GAP)).items_center().children(presets).child(plus)
+    }
+}
+
+/// Cruz «+» dibujada con dos barras: con un carácter de texto quedaba
+/// descentrada (la línea de texto es más alta que la muestra).
+fn plus_icon() -> Div {
+    const SIZE: f32 = 7.;
+    const THICKNESS: f32 = 1.;
+    let middle = (SIZE - THICKNESS) / 2.;
+    let bar = || div().absolute().bg(theme::text());
+    div()
+        .relative()
+        .flex_none()
+        .size(px(SIZE))
+        .child(bar().left_0().top(px(middle)).w(px(SIZE)).h(px(THICKNESS)))
+        .child(bar().top_0().left(px(middle)).w(px(THICKNESS)).h(px(SIZE)))
+}
+
+/// Muestra de color cuadrada; la elegida lleva borde blanco.
+fn swatch(id: impl Into<SharedString>, selected: bool) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(id.into()))
+        .flex_none()
+        .size(px(SWATCH_SIZE))
+        .rounded_sm()
+        .cursor_pointer()
+        .border_2()
+        .border_color(if selected { theme::text() } else { rgba(0) })
+        .when(!selected, |d| d.hover(|s| s.border_color(theme::accent_soft())))
 }
 
 fn render_media_picker(selected: MediaKey, cx: &mut Context<StreamDeck>) -> Div {

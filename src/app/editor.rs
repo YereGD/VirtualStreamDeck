@@ -6,7 +6,7 @@
 
 use super::StreamDeck;
 use crate::actions;
-use crate::config::{Action, Button, MediaKey};
+use crate::config::{Action, Button, MediaKey, format_color};
 use crate::input::hotkeys;
 use crate::ui::text_input::TextInput;
 use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Window};
@@ -45,6 +45,8 @@ pub struct SlotDraft {
     /// Posición del slot en `config.buttons`.
     pub index: usize,
     pub hotkey: String,
+    /// Color de fondo (`0xrrggbb`); `None` = el del tema.
+    pub color: Option<u32>,
     pub kind: ActionKind,
     /// Tecla elegida si `kind` es `Media`.
     pub media: MediaKey,
@@ -62,6 +64,8 @@ pub struct EditorInputs {
     pub label: Entity<TextInput>,
     pub main: Entity<TextInput>,
     pub args: Entity<TextInput>,
+    /// Código `#rrggbb` del selector de color.
+    pub hex: Entity<TextInput>,
 }
 
 impl EditorInputs {
@@ -70,6 +74,7 @@ impl EditorInputs {
             label: cx.new(|cx| TextInput::new("Slot", cx)),
             main: cx.new(|cx| TextInput::new("", cx)),
             args: cx.new(|cx| TextInput::new("Argumentos (opcional)", cx)),
+            hex: cx.new(|cx| TextInput::new("#rrggbb", cx)),
         }
     }
 }
@@ -77,6 +82,7 @@ impl EditorInputs {
 impl StreamDeck {
     pub fn open_editor(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.stop_recording(cx);
+        self.color_picker = None;
         let button = self.config.buttons[index].clone();
 
         // Rellena los campos de texto según la acción guardada.
@@ -103,6 +109,7 @@ impl StreamDeck {
         }
         self.editor = Some(SlotDraft {
             index,
+            color: button.color_rgb(),
             hotkey: button.hotkey,
             kind: ActionKind::of(&button.action),
             media: match button.action {
@@ -119,6 +126,7 @@ impl StreamDeck {
 
     pub fn close_editor(&mut self, cx: &mut Context<Self>) {
         self.stop_recording(cx);
+        self.color_picker = None;
         self.editor = None;
         cx.notify();
     }
@@ -159,9 +167,12 @@ impl StreamDeck {
         self.config.buttons[index] = Button {
             label: self.inputs.label.read(cx).text(),
             hotkey: draft.hotkey.clone(),
+            color: draft.color.map(format_color),
             action,
         };
         self.save_config("Slot guardado");
+        self.color_picker = None;
+        self.refresh_icons(cx);
         self.editor = None;
         cx.notify();
     }

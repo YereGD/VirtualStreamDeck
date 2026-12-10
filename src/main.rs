@@ -9,6 +9,7 @@
 //! | [`input`]   | Teclas globales y conversión de pulsaciones a texto       |
 //! | [`tray`]    | Icono y menú de la bandeja del sistema                    |
 //! | [`autostart`] | Arrancar con Windows (registro `Run`)                   |
+//! | [`icons`]   | Icono del programa o archivo que abre un slot             |
 //! | [`app`]     | Estado y lógica de la app (la vista `StreamDeck`)         |
 //! | [`ui`]      | Cómo se dibuja la vista: cabecera, cuadrícula, editor     |
 //! | [`window`]  | Abrir, reabrir y mostrar la ventana                       |
@@ -20,6 +21,7 @@ mod actions;
 mod app;
 mod autostart;
 mod config;
+mod icons;
 mod input;
 mod tray;
 mod ui;

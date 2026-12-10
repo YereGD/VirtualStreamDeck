@@ -6,20 +6,26 @@
 //!
 //! - [`editor`]: edición de un slot (borrador, guardar, probar…).
 //! - [`recording`]: grabar una tecla pulsándola.
+//! - [`color_picker`]: selector de color propio del editor.
 
+mod color_picker;
 mod editor;
 mod recording;
 
+pub use color_picker::{ColorPicker, PickerPart, hsv_to_rgb};
 pub use editor::{ActionKind, EditorInputs, SlotDraft};
 pub use recording::Recording;
 
 use crate::actions;
 use crate::autostart;
 use crate::config::{Button, Config};
+use crate::icons;
 use crate::input::{HotkeyEvent, Hotkeys, keys};
 use crate::tray::{Tray, TrayCommand};
 use crate::window;
-use gpui::{Context, FocusHandle, SharedString};
+use gpui::{Context, FocusHandle, RenderImage, SharedString};
+use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Cada cuánto se leen las pulsaciones globales y los clics de la bandeja.
@@ -50,6 +56,10 @@ pub struct StreamDeck {
     pub recording: Option<Recording>,
     /// Foco de la vista: recibe las teclas mientras se graba.
     pub focus_handle: FocusHandle,
+    /// Selector de color abierto (muestra «+» del editor), si lo hay.
+    pub color_picker: Option<ColorPicker>,
+    /// Iconos ya pedidos, por clave de [`icons::key`]. `None` = cargando o sin icono.
+    icons: HashMap<String, Option<Arc<RenderImage>>>,
 }
 
 impl StreamDeck {
@@ -81,18 +91,26 @@ impl StreamDeck {
 
         Self::spawn_poll_loop(cx);
 
-        Self {
+        // El campo #rrggbb del selector de color: se aplica según se escribe.
+        let inputs = EditorInputs::new(cx);
+        cx.observe(&inputs.hex, |this, _, cx| this.hex_edited(cx)).detach();
+
+        let mut deck = Self {
             config,
             hotkeys,
             tray,
             status: status.into(),
             flash: None,
             editor: None,
-            inputs: EditorInputs::new(cx),
+            inputs,
             editor_opens: 0,
             recording: None,
             focus_handle: cx.focus_handle(),
-        }
+            color_picker: None,
+            icons: HashMap::new(),
+        };
+        deck.refresh_icons(cx);
+        deck
     }
 
     /// Bucle en segundo plano que llama a [`Self::poll`] mientras la vista exista.
@@ -245,6 +263,39 @@ impl StreamDeck {
                 .extend(hotkeys.configure(&self.config.toggle_hotkey, &self.config.slot_hotkeys()));
         }
         self.report(ok_message, errors);
+    }
+
+    // -----------------------------------------------------------------------
+    // Iconos
+    // -----------------------------------------------------------------------
+
+    /// Icono del slot, si su acción abre un programa o archivo y ya está cargado.
+    pub fn slot_icon(&self, button: &Button) -> Option<Arc<RenderImage>> {
+        self.icons.get(icons::key(&button.action)?)?.clone()
+    }
+
+    /// Carga en segundo plano los iconos de los slots que aún no se han pedido.
+    pub fn refresh_icons(&mut self, cx: &mut Context<Self>) {
+        for button in &self.config.buttons {
+            let Some(key) = icons::key(&button.action) else { continue };
+            if self.icons.contains_key(key) {
+                continue;
+            }
+            let key = key.to_string();
+            self.icons.insert(key.clone(), None);
+            cx.spawn(async move |this, cx| {
+                let lookup = key.clone();
+                let icon =
+                    cx.background_executor().spawn(async move { icons::load(&lookup) }).await;
+                if icon.is_some() {
+                    let _ = this.update(cx, |this, cx| {
+                        this.icons.insert(key, icon);
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        }
     }
 
     // -----------------------------------------------------------------------

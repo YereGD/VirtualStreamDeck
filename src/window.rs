@@ -12,9 +12,10 @@ use gpui::{
 };
 
 /// Tamaño inicial: el mínimo en el que cabe el panel de edición completo (su
-/// caso más largo) más cabecera y barra de estado, sin scroll. Ajustado a mano.
+/// caso más largo: la acción Audio) más cabecera y barra de estado, sin scroll.
+/// Ajustado a mano; con 1200 de ancho la cuadrícula pasaba a 4 columnas.
 /// No incluye la barra de título, que se suma aparte.
-const DEFAULT_SIZE: (f32, f32) = (1200., 680.);
+const DEFAULT_SIZE: (f32, f32) = (1260., 740.);
 /// Fracción máxima de la pantalla que ocupa la ventana al abrirse.
 const MAX_SCREEN_FRACTION: f32 = 0.9;
 const MIN_SIZE: (f32, f32) = (480., 400.);

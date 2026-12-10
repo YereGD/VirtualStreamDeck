@@ -14,9 +14,11 @@
 //!
 //! - [`title_bar`]: barra de título propia (solo Windows).
 //! - [`header`], [`grid`] y [`editor_panel`]: cada zona de la ventana.
+//! - [`color_picker`]: selector de color flotante del editor.
 //! - [`widgets`]: piezas pequeñas reutilizables (botones, etiquetas).
 //! - [`theme`]: colores. [`text_input`]: campo de texto.
 
+mod color_picker;
 mod editor_panel;
 mod grid;
 mod header;

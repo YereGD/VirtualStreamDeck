@@ -23,6 +23,8 @@ rodio = { version = "0.23", default-features = false, features = [
     "vorbis",
     "wav",
 ] }
+# Iconos de los slots: GPUI dibuja `image::Frame` (misma versión que usa GPUI).
+image = { version = "0.25", default-features = false }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tray-icon = "0.28"
@@ -32,6 +34,12 @@ windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_System_Registry",
     "Win32_UI_Input_KeyboardAndMouse",
+] }
+# Iconos de programas y archivos (IShellItemImageFactory). Misma versión que usa GPUI.
+windows = { version = "0.62", features = [
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
 ] }
 
 [build-dependencies]

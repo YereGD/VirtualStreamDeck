@@ -4,7 +4,7 @@ use super::theme;
 use crate::app::StreamDeck;
 use crate::config::Button;
 use crate::input::keys;
-use gpui::{Context, Div, IntoElement, MouseButton, Stateful, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, MouseButton, Stateful, div, img, prelude::*, px};
 
 /// Separación entre casillas (gap_3).
 const TILE_GAP: f32 = 12.;
@@ -14,6 +14,10 @@ const MIN_TILE_HEIGHT: f32 = 80.;
 const MIN_TILE_WIDTH: f32 = 110.;
 /// Máxima proporción ancho/alto de una casilla.
 const MAX_ASPECT: f32 = 1.6;
+/// Alto que ocupan tecla, nombre y márgenes; el icono usa el resto.
+const TILE_TEXT_HEIGHT: f32 = 76.;
+/// Tamaño mínimo y máximo del icono de un slot.
+const ICON_SIZE: (f32, f32) = (16., 64.);
 
 impl StreamDeck {
     pub(super) fn render_grid(
@@ -43,7 +47,7 @@ impl StreamDeck {
         div().id("grid-area").flex_1().min_w_0().h_full().overflow_y_scroll().child(grid)
     }
 
-    /// Una casilla: tecla arriba, nombre abajo.
+    /// Una casilla: tecla arriba, icono (si abre un programa o archivo) y nombre.
     /// Clic izquierdo: ejecutar. Clic derecho: editar.
     fn render_tile(
         &self,
@@ -53,15 +57,27 @@ impl StreamDeck {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let flashing = self.flash.is_some_and(|(i, _)| i == index);
-        let editing = self.editor.as_ref().is_some_and(|d| d.index == index);
+        let draft = self.editor.as_ref().filter(|d| d.index == index);
+        let editing = draft.is_some();
 
-        let background = if flashing {
-            theme::key_flash()
-        } else if self.is_capture_active() {
-            theme::key_armed()
-        } else {
-            theme::key_idle()
+        let armed = self.is_capture_active();
+        // Mientras se edita, el color del borrador (se ve antes de guardar).
+        let color = draft.map_or_else(|| button.color_rgb(), |d| d.color);
+        let background = match color {
+            _ if flashing => theme::key_flash(),
+            Some(color) => theme::key_custom(color, armed),
+            None if armed => theme::key_armed(),
+            None => theme::key_idle(),
         };
+        let key_color = match color {
+            _ if flashing => theme::key_flash_text(),
+            Some(_) => theme::text(),
+            None => theme::accent_soft(),
+        };
+        let icon = self.slot_icon(button).map(|icon| {
+            let size = (height - TILE_TEXT_HEIGHT).clamp(ICON_SIZE.0, ICON_SIZE.1);
+            img(icon).size(px(size)).flex_none()
+        });
         let key_text = if button.hotkey.is_empty() {
             "—".to_string()
         } else {
@@ -85,15 +101,8 @@ impl StreamDeck {
             .when(flashing, |d| d.text_color(theme::key_flash_text()))
             .cursor_pointer()
             .hover(|s| s.border_color(theme::accent_soft()))
-            .child(
-                div()
-                    .text_color(if flashing {
-                        theme::key_flash_text()
-                    } else {
-                        theme::accent_soft()
-                    })
-                    .child(key_text),
-            )
+            .child(div().text_color(key_color).child(key_text))
+            .children(icon)
             .child(div().w_full().px_2().text_center().truncate().child(button.name(index)))
             .on_click(cx.listener(move |this, _, _, cx| this.run_slot(index, cx)))
             .on_mouse_down(
@@ -147,8 +156,8 @@ mod tests {
 
     #[test]
     fn default_window_uses_five_columns_without_scroll() {
-        // Ventana de 1200×680 con 12 slots + añadir.
-        assert_eq!(fit_grid(13, 1168., 550.).0, 5);
+        // Ventana de 1260×740 con 12 slots + añadir.
+        assert_eq!(fit_grid(13, 1228., 610.).0, 5);
     }
 
     #[test]

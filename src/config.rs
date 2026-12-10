@@ -50,6 +50,9 @@ pub struct Button {
     /// Vacío = solo se activa con clic.
     #[serde(default)]
     pub hotkey: String,
+    /// Color de fondo, "#rrggbb". Sin color = el del tema.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// Qué hace al pulsarlo.
     #[serde(default)]
     pub action: Action,
@@ -108,7 +111,12 @@ pub enum MediaKey {
 impl Button {
     /// Slot sin nombre, sin tecla y sin acción.
     pub fn empty() -> Self {
-        Self { label: String::new(), hotkey: String::new(), action: Action::None }
+        Self { label: String::new(), hotkey: String::new(), color: None, action: Action::None }
+    }
+
+    /// El color del slot como `0xrrggbb`, si tiene uno válido.
+    pub fn color_rgb(&self) -> Option<u32> {
+        parse_color(self.color.as_deref()?)
     }
 
     /// Nombre a mostrar del slot que ocupa la posición `index`.
@@ -119,6 +127,17 @@ impl Button {
             self.label.clone()
         }
     }
+}
+
+/// "#rrggbb" (o "rrggbb") → `0xrrggbb`.
+pub fn parse_color(text: &str) -> Option<u32> {
+    let hex = text.trim().trim_start_matches('#');
+    (hex.len() == 6).then(|| u32::from_str_radix(hex, 16).ok()).flatten()
+}
+
+/// `0xrrggbb` → "#rrggbb".
+pub fn format_color(rgb: u32) -> String {
+    format!("#{:06x}", rgb & 0xff_ffff)
 }
 
 // ---------------------------------------------------------------------------
@@ -262,6 +281,22 @@ mod tests {
         assert_eq!(config.version, CONFIG_VERSION);
         assert_eq!(config.buttons[0].hotkey, "F1");
         assert_eq!(config.buttons[0].name(0), "Slot 1");
+    }
+
+    #[test]
+    fn slot_colors() {
+        assert_eq!(parse_color("#2563EB"), Some(0x2563eb));
+        assert_eq!(parse_color("2563eb"), Some(0x2563eb));
+        assert_eq!(parse_color("#fff"), None);
+        assert_eq!(parse_color("#zzzzzz"), None);
+        assert_eq!(format_color(0x0891b2), "#0891b2");
+
+        let mut config = Config::default();
+        config.buttons[0].color = Some("#dc2626".into());
+        let text = toml::to_string_pretty(&config).unwrap();
+        let back: Config = toml::from_str(&text).unwrap();
+        assert_eq!(back.buttons[0].color_rgb(), Some(0xdc2626));
+        assert_eq!(back.buttons[1].color, None);
     }
 
     #[test]
