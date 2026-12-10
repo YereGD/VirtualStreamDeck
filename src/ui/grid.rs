@@ -147,8 +147,8 @@ mod tests {
 
     #[test]
     fn default_window_uses_five_columns_without_scroll() {
-        // Ventana de 1200×700 con 12 slots + añadir.
-        assert_eq!(fit_grid(13, 1168., 570.).0, 5);
+        // Ventana de 1200×650 con 12 slots + añadir.
+        assert_eq!(fit_grid(13, 1168., 520.).0, 5);
     }
 
     #[test]
