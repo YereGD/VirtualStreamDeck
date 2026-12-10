@@ -146,9 +146,9 @@ mod tests {
     use super::fit_grid;
 
     #[test]
-    fn default_window_uses_five_columns() {
-        // Ventana de 1100×640 con 12 slots + añadir.
-        assert_eq!(fit_grid(13, 1068., 510.).0, 5);
+    fn default_window_uses_five_columns_without_scroll() {
+        // Ventana de 1280×760 con 12 slots + añadir.
+        assert_eq!(fit_grid(13, 1248., 630.).0, 5);
     }
 
     #[test]

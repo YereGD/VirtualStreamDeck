@@ -5,9 +5,15 @@
 //! puede volver a mostrar en una ventana nueva.
 
 use crate::app::StreamDeck;
-use gpui::{App, Bounds, Entity, Global, WindowBounds, WindowOptions, prelude::*, px, size};
+use gpui::{
+    App, Bounds, Entity, Global, Pixels, Size, WindowBounds, WindowOptions, prelude::*, px, size,
+};
 
-const DEFAULT_SIZE: (f32, f32) = (1100., 640.);
+/// Tamaño inicial: cabe el panel de edición completo (≈540 px de alto en su
+/// caso más largo) más cabecera y barra de estado, sin scroll.
+const DEFAULT_SIZE: (f32, f32) = (1280., 760.);
+/// Fracción máxima de la pantalla que ocupa la ventana al abrirse.
+const MAX_SCREEN_FRACTION: f32 = 0.9;
 const MIN_SIZE: (f32, f32) = (480., 400.);
 
 /// La vista de la app, compartida entre aperturas de la ventana.
@@ -30,7 +36,7 @@ pub fn show(cx: &mut App) {
     }
 
     let deck = cx.global::<Deck>().0.clone();
-    let bounds = Bounds::centered(None, size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)), cx);
+    let bounds = Bounds::centered(None, initial_size(cx), cx);
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -41,4 +47,15 @@ pub fn show(cx: &mut App) {
     )
     .detach_and_log_err(cx);
     cx.activate(true);
+}
+
+/// [`DEFAULT_SIZE`], reducido si la pantalla es más pequeña.
+fn initial_size(cx: &App) -> Size<Pixels> {
+    let (mut width, mut height) = DEFAULT_SIZE;
+    if let Some(display) = cx.primary_display() {
+        let screen = display.bounds().size;
+        width = width.min(f32::from(screen.width) * MAX_SCREEN_FRACTION);
+        height = height.min(f32::from(screen.height) * MAX_SCREEN_FRACTION);
+    }
+    size(px(width.max(MIN_SIZE.0)), px(height.max(MIN_SIZE.1)))
 }
