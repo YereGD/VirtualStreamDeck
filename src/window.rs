@@ -59,6 +59,14 @@ pub fn show(cx: &mut App) {
     cx.activate(true);
 }
 
+/// Si la ventana está abierta y es la activa (la que recibe el teclado).
+/// Falso si está en la bandeja, minimizada o detrás de otra app.
+pub fn is_in_front(cx: &mut App) -> bool {
+    cx.windows()
+        .into_iter()
+        .any(|window| window.update(cx, |_, window, _| window.is_window_active()).unwrap_or(false))
+}
+
 /// [`DEFAULT_SIZE`], reducido si la pantalla es más pequeña.
 fn initial_size(cx: &App) -> Size<Pixels> {
     let (mut width, mut height) = DEFAULT_SIZE;

@@ -34,6 +34,10 @@ pub struct Config {
     /// Si la captura arranca activa.
     #[serde(default)]
     pub start_active: bool,
+    /// Si suena un aviso al activar o desactivar la captura cuando la ventana
+    /// no está delante (en la bandeja, minimizada o detrás de otra app).
+    #[serde(default = "default_true")]
+    pub capture_sound: bool,
     /// Si la app arranca oculta en la bandeja del sistema.
     #[serde(default)]
     pub start_hidden: bool,
@@ -144,6 +148,10 @@ pub fn format_color(rgb: u32) -> String {
 // Config: valores por defecto, carga, migración y guardado
 // ---------------------------------------------------------------------------
 
+fn default_true() -> bool {
+    true
+}
+
 impl Default for Config {
     /// 12 slots en F1..F12: los 6 primeros controlan la música, el 7 abre
     /// Spotify y el 8 la carpeta personal.
@@ -172,6 +180,7 @@ impl Default for Config {
             version: CONFIG_VERSION,
             toggle_hotkey: DEFAULT_TOGGLE_HOTKEY.into(),
             start_active: false,
+            capture_sound: true,
             start_hidden: false,
             buttons,
         }
@@ -281,6 +290,8 @@ mod tests {
         assert_eq!(config.version, CONFIG_VERSION);
         assert_eq!(config.buttons[0].hotkey, "F1");
         assert_eq!(config.buttons[0].name(0), "Slot 1");
+        // Las configs de antes del aviso de la captura lo traen activado.
+        assert!(config.capture_sound);
     }
 
     #[test]

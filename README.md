@@ -10,8 +10,9 @@ En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Win
 ## Cómo funciona
 - Una **tecla de activación** (por defecto `Ctrl+Shift+F12`) activa o desactiva la captura global.
 - Con la captura activa, las teclas de los slots funcionan aunque la ventana no tenga el foco y **no llegan** a la app que estés usando. Al desactivarla vuelven a funcionar con normalidad.
+- Si la ventana no está delante (en la bandeja, minimizada o detrás de un juego), al activar o desactivar la captura **suena un aviso**: dos notas que suben al activarla y bajan al desactivarla. Se quita en la bandeja con *Sonido al cambiar la captura*.
 - **Clic** en un slot: ejecuta su acción. **Clic derecho**: lo edita.
-- **Bandeja del sistema**: al cerrar la ventana la app sigue funcionando en la bandeja (junto al reloj). Clic en el icono para volver a abrirla; con clic derecho tienes *Mostrar*, *Captura activa*, *Inicio oculto en la bandeja*, *Arrancar con Windows* y *Salir*.
+- **Bandeja del sistema**: al cerrar la ventana la app sigue funcionando en la bandeja (junto al reloj). Clic en el icono para volver a abrirla; con clic derecho tienes *Mostrar*, *Captura activa*, *Sonido al cambiar la captura*, *Inicio oculto en la bandeja*, *Arrancar con Windows* y *Salir*.
 - **Arrancar con Windows**: añade la app a las aplicaciones de arranque (aparece en el Administrador de tareas). Arranca el `.exe` desde donde lo marcaste, así que guárdalo en una carpeta fija. Junto con *Inicio oculto en la bandeja* arranca sin abrir la ventana.
 - Se empieza con 12 slots ("Slot 1"…"Slot 12"); con **+ Añadir slot** puedes crear más y desde el editor eliminarlos.
 

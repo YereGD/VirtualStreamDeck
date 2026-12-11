@@ -5,20 +5,30 @@
 //!
 //! Cada reproducción se prepara en su propio hilo (abrir el archivo y detectar
 //! el formato) y luego pasa al hilo de audio, que la mezcla con lo que ya esté
-//! sonando: pulsar varias veces superpone los sonidos. [`stop_all`] los corta
+//! sonando (la salida sigue abierta un rato tras el último sonido, ver
+//! [`KEEP_OPEN`]): pulsar varias veces superpone los sonidos. [`stop_all`] los corta
 //! todos. Los errores que ocurren en segundo plano se recogen con
 //! [`drain_errors`] para mostrarlos en la barra de estado.
+//!
+//! También suena aquí el aviso de activar/desactivar la captura
+//! ([`play_capture_cue`]), que se genera sin archivos.
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::buffer::SamplesBuffer;
+use rodio::cpal::DeviceId;
+use rodio::cpal::traits::{DeviceTrait, HostTrait};
+use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use std::fs::File;
 use std::io::BufReader;
+use std::num::NonZero;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
-type Sound = Decoder<BufReader<File>>;
+/// Algo que sonar: un archivo ya abierto o un aviso generado.
+type Sound = Box<dyn Source + Send>;
 
 enum Message {
     Play { sound: Sound, generation: u64 },
@@ -64,6 +74,14 @@ pub fn play(source: &str) -> Result<()> {
     Ok(())
 }
 
+/// Suena el aviso de la captura: dos notas cortas que suben al activarla y
+/// bajan al desactivarla. Se mezcla con lo que esté sonando.
+pub fn play_capture_cue(active: bool) {
+    let sound = SamplesBuffer::new(NonZero::<u16>::MIN, CUE_RATE, cue_samples(active));
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let _ = engine().send(Message::Play { sound: Box::new(sound), generation });
+}
+
 /// Corta todos los sonidos, también los que aún se están preparando.
 pub fn stop_all() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
@@ -91,12 +109,39 @@ fn engine() -> &'static Sender<Message> {
     })
 }
 
+/// Tras el último sonido la salida se deja abierta este rato. Abrirla para
+/// cada sonido hace que algunos dispositivos (cascos inalámbricos, HDMI) se
+/// coman el principio mientras despiertan, y un aviso corto entero. No se deja
+/// abierta siempre porque una salida abierta impide que el PC se suspenda.
+const KEEP_OPEN: Duration = Duration::from_secs(5 * 60);
+/// Silencio antes del primer sonido tras abrir la salida, para que el
+/// dispositivo despierte antes de que empiece.
+const WAKE_UP: Duration = Duration::from_millis(300);
+
+/// La salida abierta y el dispositivo al que va.
+struct Output {
+    sink: MixerDeviceSink,
+    device: Option<DeviceId>,
+}
+
 /// Mantiene abierta la salida de audio y los sonidos que están sonando.
 fn run(rx: Receiver<Message>) {
-    let mut device: Option<MixerDeviceSink> = None;
+    let mut output: Option<Output> = None;
     let mut players: Vec<Player> = Vec::new();
 
-    for message in rx {
+    loop {
+        let message = match rx.recv_timeout(KEEP_OPEN) {
+            Ok(message) => message,
+            Err(RecvTimeoutError::Timeout) => {
+                // Un rato sin sonidos nuevos: se cierra si ya no suena nada.
+                players.retain(|player| !player.empty());
+                if players.is_empty() {
+                    output = None;
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
         players.retain(|player| !player.empty());
         match message {
             Message::StopAll => players.clear(),
@@ -104,16 +149,18 @@ fn run(rx: Receiver<Message>) {
                 if generation != GENERATION.load(Ordering::SeqCst) {
                     continue; // se pidió parar mientras se preparaba
                 }
-                // Sin nada sonando se vuelve a abrir la salida, por si ha
-                // cambiado el dispositivo por defecto (p. ej. auriculares).
-                if players.is_empty() {
-                    device = None;
+                // Si ha cambiado el dispositivo por defecto (p. ej. de cascos a
+                // altavoces) y no suena nada, se pasa al nuevo.
+                let default = default_device();
+                if players.is_empty() && output.as_ref().is_some_and(|o| o.device != default) {
+                    output = None;
                 }
-                if device.is_none() {
+                let opened = output.is_none();
+                if opened {
                     match DeviceSinkBuilder::open_default_sink() {
                         Ok(mut sink) => {
                             sink.log_on_drop(false);
-                            device = Some(sink);
+                            output = Some(Output { sink, device: default });
                         }
                         Err(e) => {
                             report(format!("No hay salida de audio: {e}"));
@@ -121,14 +168,23 @@ fn run(rx: Receiver<Message>) {
                         }
                     }
                 }
-                if let Some(device) = &device {
-                    let player = Player::connect_new(device.mixer());
-                    player.append(sound);
+                if let Some(output) = &output {
+                    let player = Player::connect_new(output.sink.mixer());
+                    if opened {
+                        player.append(sound.delay(WAKE_UP));
+                    } else {
+                        player.append(sound);
+                    }
                     players.push(player);
                 }
             }
         }
     }
+}
+
+/// El dispositivo de salida por defecto ahora mismo.
+fn default_device() -> Option<DeviceId> {
+    rodio::cpal::default_host().default_output_device()?.id().ok()
 }
 
 // ---------------------------------------------------------------------------
@@ -143,7 +199,45 @@ fn open(path: &str) -> Result<Sound> {
     if let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) {
         builder = builder.with_hint(ext);
     }
-    builder.build().map_err(|e| anyhow!("formato no compatible ({e})"))
+    let decoder = builder.build().map_err(|e| anyhow!("formato no compatible ({e})"))?;
+    Ok(Box::new(decoder))
+}
+
+// ---------------------------------------------------------------------------
+// Aviso de la captura
+// ---------------------------------------------------------------------------
+
+/// Muestras por segundo del aviso (el mezclador la adapta a la salida).
+const CUE_RATE: NonZero<u32> = NonZero::new(48_000).unwrap();
+/// Volumen máximo del aviso (1.0 = a tope): se oye sin tapar un juego.
+const CUE_VOLUME: f32 = 0.3;
+/// Las dos notas: Mi5 y La5 (una cuarta, suena a «sí» subiendo y a «no» bajando).
+const CUE_LOW: f32 = 659.25;
+const CUE_HIGH: f32 = 880.0;
+
+/// El aviso entero, en mono: una nota corta y otra más larga.
+fn cue_samples(active: bool) -> Vec<f32> {
+    let (first, second) = if active { (CUE_LOW, CUE_HIGH) } else { (CUE_HIGH, CUE_LOW) };
+    note(first, 90).chain(note(second, 160)).collect()
+}
+
+/// Una nota de `millis` ms: seno con un poco del segundo armónico (suena menos
+/// a pitido), ataque de 5 ms, caída exponencial y un final suave para que no
+/// chasquee.
+fn note(freq: f32, millis: u32) -> impl Iterator<Item = f32> {
+    let rate = CUE_RATE.get() as f32;
+    let len = CUE_RATE.get() * millis / 1000;
+    let attack = rate * 0.005;
+    let release = rate * 0.015;
+    (0..len).map(move |i| {
+        let t = i as f32 / rate;
+        let phase = std::f32::consts::TAU * freq * t;
+        let wave = (phase.sin() + 0.3 * (2.0 * phase).sin()) / 1.3;
+        let envelope = (i as f32 / attack).min(1.0)
+            * ((len - i) as f32 / release).min(1.0)
+            * (-t / 0.08).exp();
+        CUE_VOLUME * wave * envelope
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -190,6 +284,19 @@ mod tests {
     #[test]
     fn opens_local_file() {
         assert!(open(WINDOWS_SOUND).is_ok());
+    }
+
+    #[test]
+    fn capture_cue_is_short_quiet_and_without_clicks() {
+        for active in [true, false] {
+            let samples = cue_samples(active);
+            let seconds = samples.len() as f32 / CUE_RATE.get() as f32;
+            assert!((0.2..0.3).contains(&seconds), "dura {seconds} s");
+            assert!(samples.iter().all(|s| s.abs() <= CUE_VOLUME));
+            // Empieza y acaba en silencio (sin chasquido).
+            assert!(samples[0].abs() < 1e-3);
+            assert!(samples.last().unwrap().abs() < 1e-2);
+        }
     }
 
     /// Suena de verdad: `cargo test -- --ignored` (necesita altavoces).

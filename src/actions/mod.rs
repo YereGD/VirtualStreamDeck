@@ -9,6 +9,7 @@ mod keyboard;
 mod process;
 
 pub use audio::drain_errors as drain_audio_errors;
+pub use audio::play_capture_cue;
 pub use process::{join_args, split_args};
 
 use crate::config::Action;

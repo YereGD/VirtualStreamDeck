@@ -87,8 +87,13 @@ impl StreamDeck {
             }
         };
 
-        let tray =
-            Tray::new(config.start_active, config.start_hidden, autostart::is_enabled()).ok();
+        let tray = Tray::new(
+            config.start_active,
+            config.capture_sound,
+            config.start_hidden,
+            autostart::is_enabled(),
+        )
+        .ok();
 
         Self::spawn_poll_loop(cx);
 
@@ -132,7 +137,7 @@ impl StreamDeck {
         let hotkey_events = self.hotkeys.as_ref().map(Hotkeys::drain).unwrap_or_default();
         for event in hotkey_events {
             match event {
-                HotkeyEvent::Toggle => self.toggle_capture(cx),
+                HotkeyEvent::Toggle => self.toggle_capture_from_outside(cx),
                 HotkeyEvent::Slot(index) => self.run_slot(index, cx),
             }
         }
@@ -158,7 +163,8 @@ impl StreamDeck {
         match command {
             // Se aplaza porque abrir la ventana necesita leer esta vista.
             TrayCommand::Show => cx.defer(window::show),
-            TrayCommand::ToggleCapture => self.toggle_capture(cx),
+            TrayCommand::ToggleCapture => self.toggle_capture_from_outside(cx),
+            TrayCommand::ToggleCaptureSound => self.toggle_capture_sound(cx),
             TrayCommand::ToggleStartHidden => self.toggle_start_hidden(cx),
             TrayCommand::ToggleAutostart => self.toggle_autostart(cx),
             TrayCommand::Quit => cx.quit(),
@@ -183,6 +189,18 @@ impl StreamDeck {
             tray.set_capture(self.is_capture_active());
         }
         cx.notify();
+    }
+
+    /// Cambia la captura con la tecla de activación o desde la bandeja. Como
+    /// puede que la ventana no se vea, si no está delante suena un aviso
+    /// (si está activado en la bandeja).
+    fn toggle_capture_from_outside(&mut self, cx: &mut Context<Self>) {
+        let was_active = self.is_capture_active();
+        self.toggle_capture(cx);
+        let active = self.is_capture_active();
+        if active != was_active && self.config.capture_sound && !window::is_in_front(cx) {
+            actions::play_capture_cue(active);
+        }
     }
 
     /// Ejecuta la acción de un slot y lo resalta un momento.
@@ -221,6 +239,19 @@ impl StreamDeck {
         self.config.buttons.remove(index);
         self.editor = None;
         self.save_config(&format!("Slot {} eliminado", index + 1));
+        cx.notify();
+    }
+
+    fn toggle_capture_sound(&mut self, cx: &mut Context<Self>) {
+        self.config.capture_sound = !self.config.capture_sound;
+        if let Some(tray) = &self.tray {
+            tray.set_capture_sound(self.config.capture_sound);
+        }
+        self.save_config(if self.config.capture_sound {
+            "Sonará un aviso al cambiar la captura con la ventana sin ver"
+        } else {
+            "Ya no sonará el aviso al cambiar la captura"
+        });
         cx.notify();
     }
 
