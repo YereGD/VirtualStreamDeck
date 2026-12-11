@@ -21,10 +21,10 @@ const MIN_TILE_HEIGHT: f32 = 80.;
 const MIN_TILE_WIDTH: f32 = 110.;
 /// Máxima proporción ancho/alto de una casilla.
 const MAX_ASPECT: f32 = 1.6;
-/// Alto que ocupan tecla, nombre y márgenes; el icono usa el resto.
-const TILE_TEXT_HEIGHT: f32 = 76.;
+/// Alto que ocupan tecla, nombre (`text_lg`) y márgenes; el icono usa el resto.
+const TILE_TEXT_HEIGHT: f32 = 82.;
 /// Tamaño mínimo y máximo del icono de un slot.
-const ICON_SIZE: (f32, f32) = (16., 64.);
+const ICON_SIZE: (f32, f32) = (16., 80.);
 /// Opacidad de la casilla mientras se arrastra (su copia va con el cursor).
 const DRAGGED_TILE_OPACITY: f32 = 0.35;
 
@@ -151,6 +151,7 @@ impl TileLook {
             .border_2()
             .bg(self.background)
             .shadow_md()
+            .text_lg()
             .child(div().text_color(self.key_color).child(self.key))
             .children(self.icon.map(|icon| img(icon).size(px(self.icon_size)).flex_none()))
             .child(div().w_full().px_2().text_center().truncate().child(self.name))
