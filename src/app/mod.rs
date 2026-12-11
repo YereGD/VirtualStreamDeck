@@ -19,7 +19,7 @@ pub use recording::Recording;
 
 use crate::actions;
 use crate::autostart;
-use crate::config::{Button, Config};
+use crate::config::{self, Button, Config};
 use crate::icons;
 use crate::input::{HotkeyEvent, Hotkeys, keys};
 use crate::tray::{Tray, TrayCommand};
@@ -47,6 +47,8 @@ pub struct StreamDeck {
     pub status: SharedString,
     /// Slot resaltado tras ejecutarse, y desde cuándo.
     pub flash: Option<(usize, Instant)>,
+    /// Slot que se está arrastrando para cambiarlo de sitio.
+    pub dragging: Option<usize>,
     /// Slot en edición (borrador sin guardar).
     pub editor: Option<SlotDraft>,
     /// Campos de texto del editor (se crean una vez y se reutilizan).
@@ -107,6 +109,7 @@ impl StreamDeck {
             tray,
             status: status.into(),
             flash: None,
+            dragging: None,
             editor: None,
             inputs,
             editor_opens: 0,
@@ -225,6 +228,20 @@ impl StreamDeck {
         let count = self.config.buttons.len();
         self.save_config(&format!("Slot {count} añadido"));
         self.open_editor(count - 1, window, cx);
+    }
+
+    /// Mueve un slot arrastrado a la posición `to` (ver [`Config::move_button`]).
+    /// Si el editor está abierto sigue al mismo slot.
+    pub fn move_slot(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        self.dragging = None;
+        if self.config.move_button(from, to) {
+            if let Some(draft) = self.editor.as_mut() {
+                draft.index = config::moved_index(draft.index, from, to);
+            }
+            self.flash = None;
+            self.save_config(&format!("Slot {} movido a la posición {}", from + 1, to + 1));
+        }
+        cx.notify();
     }
 
     /// Elimina el slot que se está editando.

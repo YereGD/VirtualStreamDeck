@@ -44,6 +44,10 @@ const BODY_GAP: f32 = 16.;
 
 impl Render for StreamDeck {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Un arrastre soltado fuera de las casillas termina sin avisar.
+        if !cx.has_active_drag() {
+            self.dragging = None;
+        }
         let viewport = window.viewport_size();
         let width = f32::from(viewport.width);
         let narrow = width < NARROW_WINDOW;
@@ -96,6 +100,6 @@ impl StreamDeck {
             .text_xs()
             .text_color(theme::muted())
             .child(self.status.clone())
-            .child("Clic: ejecutar · Clic derecho: editar")
+            .child("Clic: ejecutar · Clic derecho: editar · Arrastrar: mover")
     }
 }

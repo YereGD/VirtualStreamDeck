@@ -144,6 +144,19 @@ pub fn format_color(rgb: u32) -> String {
     format!("#{:06x}", rgb & 0xff_ffff)
 }
 
+/// Dónde queda el slot que estaba en `index` tras [`Config::move_button`]`(from, to)`.
+pub fn moved_index(index: usize, from: usize, to: usize) -> usize {
+    if index == from {
+        to
+    } else if from < index && index <= to {
+        index - 1
+    } else if to <= index && index < from {
+        index + 1
+    } else {
+        index
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Config: valores por defecto, carga, migración y guardado
 // ---------------------------------------------------------------------------
@@ -229,6 +242,19 @@ impl Config {
     /// Las teclas de todos los slots, en orden.
     pub fn slot_hotkeys(&self) -> Vec<String> {
         self.buttons.iter().map(|b| b.hotkey.clone()).collect()
+    }
+
+    /// Mueve el slot `from` a la posición `to`; los de en medio se corren un
+    /// puesto. Se lleva su tecla, así que cada tecla sigue haciendo lo mismo.
+    /// Devuelve si se movió algo.
+    pub fn move_button(&mut self, from: usize, to: usize) -> bool {
+        let count = self.buttons.len();
+        if from == to || from >= count || to >= count {
+            return false;
+        }
+        let button = self.buttons.remove(from);
+        self.buttons.insert(to, button);
+        true
     }
 
     /// Adapta archivos de versiones anteriores. `raw` es el texto original,
@@ -330,5 +356,36 @@ mod tests {
         let mut back: Config = toml::from_str(&text).unwrap();
         assert!(!back.migrate(&text));
         assert_eq!(back.buttons.len(), DEFAULT_SLOTS);
+    }
+
+    #[test]
+    fn moving_a_slot_keeps_its_key_and_shifts_the_rest() {
+        let keys = |config: &Config| config.slot_hotkeys().join(" ");
+        let mut config = Config::default();
+        config.buttons.truncate(5);
+
+        assert!(config.move_button(1, 3));
+        assert_eq!(keys(&config), "F1 F3 F4 F2 F5");
+        assert!(config.move_button(4, 0));
+        assert_eq!(keys(&config), "F5 F1 F3 F4 F2");
+        assert!(!config.move_button(2, 2));
+        assert!(!config.move_button(0, 5));
+        assert_eq!(keys(&config), "F5 F1 F3 F4 F2");
+    }
+
+    #[test]
+    fn moved_index_follows_every_slot() {
+        for from in 0..5 {
+            for to in 0..5 {
+                let mut config = Config::default();
+                config.buttons.truncate(5);
+                let before = config.slot_hotkeys();
+                config.move_button(from, to);
+                let after = config.slot_hotkeys();
+                for (index, key) in before.iter().enumerate() {
+                    assert_eq!(&after[moved_index(index, from, to)], key, "{from}→{to}, {index}");
+                }
+            }
+        }
     }
 }
