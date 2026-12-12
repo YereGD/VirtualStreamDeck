@@ -3,24 +3,26 @@
 //! Con barra de título propia (Windows) el nombre de la app ya está arriba,
 //! así que aquí solo quedan los controles.
 
-use super::{theme, title_bar::CUSTOM_TITLE_BAR, widgets::button};
+use super::logo::logo;
+use super::title_bar::{CUSTOM_TITLE_BAR, dim_when_inactive};
+use super::{theme, widgets::button};
 use crate::app::{Recording, StreamDeck};
 use crate::input::keys;
-use gpui::{Context, FontWeight, IntoElement, div, prelude::*};
+use gpui::{Context, FontWeight, IntoElement, Window, div, prelude::*};
 
 impl StreamDeck {
-    pub(super) fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_header(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let active = self.is_capture_active();
 
         let title = div()
             .flex()
             .items_center()
             .gap_2()
-            .child(div().size_3().rounded_full().bg(if active {
-                theme::key_flash()
-            } else {
-                theme::accent()
-            }))
+            .children(logo(28., window).map(|logo| dim_when_inactive(logo, active)))
             .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("Virtual StreamDeck"));
 
         let capture_toggle = div()

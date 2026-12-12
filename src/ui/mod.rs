@@ -3,7 +3,7 @@
 //! ```text
 //! ┌──────────────────────── title_bar ───────────────── _ □ ✕ ───┐
 //! ├─────────────────────────── header ───────────────────────────┤
-//! │ ● Virtual StreamDeck        [Captura activa] [Activar con: …] │
+//! │ 🍒 Virtual StreamDeck       [Captura activa] [Activar con: …] │
 //! ├──────────────────── grid ──────────────────┬── editor_panel ──┤
 //! │ [F1] [F2] [F3] [F4] [F5]                   │ Editar slot N    │
 //! │ [F6] …                     [+ Añadir slot] │ …                │
@@ -16,12 +16,14 @@
 //! - [`header`], [`grid`] y [`editor_panel`]: cada zona de la ventana.
 //! - [`color_picker`]: selector de color flotante del editor.
 //! - [`widgets`]: piezas pequeñas reutilizables (botones, etiquetas).
+//! - [`logo`]: el icono de la app (las cerezas) a tamaño de pantalla.
 //! - [`theme`]: colores. [`text_input`]: campo de texto.
 
 mod color_picker;
 mod editor_panel;
 mod grid;
 mod header;
+mod logo;
 pub mod text_input;
 pub mod theme;
 pub mod title_bar;
@@ -75,7 +77,7 @@ impl Render for StreamDeck {
             .flex_col()
             .gap_4()
             .p_4()
-            .child(self.render_header(cx))
+            .child(self.render_header(window, cx))
             .child(body)
             .child(self.render_status_bar());
 

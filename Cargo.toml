@@ -23,8 +23,9 @@ rodio = { version = "0.23", default-features = false, features = [
     "vorbis",
     "wav",
 ] }
-# Iconos de los slots: GPUI dibuja `image::Frame` (misma versión que usa GPUI).
-image = { version = "0.25", default-features = false }
+# Iconos de los slots y de la app: GPUI dibuja `image::Frame` (misma versión que
+# usa GPUI, que ya incluye el decodificador PNG).
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tray-icon = "0.28"

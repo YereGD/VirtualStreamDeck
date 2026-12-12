@@ -9,8 +9,8 @@ use super::StreamDeck;
 use crate::config::{format_color, parse_color};
 use gpui::Context;
 
-/// Color con el que se abre si el slot no tenía ninguno (el morado del tema).
-const DEFAULT_COLOR: u32 = 0x7c3aed;
+/// Color con el que se abre si el slot no tenía ninguno (el rojo del tema).
+const DEFAULT_COLOR: u32 = 0xe11d48;
 
 /// Zona del selector que se está arrastrando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

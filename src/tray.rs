@@ -41,11 +41,11 @@ mod imp {
         if let Ok(icon) = Icon::from_resource(1, Some((32, 32))) {
             return Ok(icon);
         }
-        // Alternativa: un cuadrado morado.
+        // Alternativa: un cuadrado rojo.
         let n = 32u32;
         let mut rgba = Vec::with_capacity((n * n * 4) as usize);
         for _ in 0..n * n {
-            rgba.extend_from_slice(&[0x8b, 0x5c, 0xf6, 0xff]);
+            rgba.extend_from_slice(&[0xf4, 0x3f, 0x5e, 0xff]);
         }
         Ok(Icon::from_rgba(rgba, n, n)?)
     }

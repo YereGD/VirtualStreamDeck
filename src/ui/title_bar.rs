@@ -5,10 +5,11 @@
 //! Windows las trate como las nativas: arrastrar, doble clic para maximizar,
 //! Aero Snap y los botones de minimizar, maximizar y cerrar.
 
-use super::theme;
+use super::{logo::logo, theme};
 use crate::app::StreamDeck;
 use gpui::{
-    Div, FontWeight, IntoElement, Stateful, Window, WindowControlArea, div, prelude::*, px,
+    Div, FontWeight, Img, IntoElement, Stateful, StyledImage, Window, WindowControlArea, div,
+    prelude::*, px,
 };
 
 /// Si la app dibuja su propia barra de título.
@@ -17,6 +18,8 @@ pub const CUSTOM_TITLE_BAR: bool = cfg!(windows);
 pub const TITLE_BAR_HEIGHT: f32 = 32.;
 /// Ancho de cada botón de ventana (el mismo que usa Windows 11).
 const CONTROL_WIDTH: f32 = 46.;
+/// Tamaño del icono de la app en la barra.
+const LOGO_SIZE: f32 = 20.;
 
 /// Iconos de la fuente "Segoe MDL2 Assets", incluida en Windows 10 y 11.
 const ICON_FONT: &str = "Segoe MDL2 Assets";
@@ -40,11 +43,7 @@ impl StreamDeck {
             .items_center()
             .gap_2()
             .pl_3()
-            .child(div().size_2().rounded_full().bg(if active {
-                theme::key_flash()
-            } else {
-                theme::accent()
-            }))
+            .children(logo(LOGO_SIZE, window).map(|logo| dim_when_inactive(logo, active)))
             .child(
                 div()
                     .text_sm()
@@ -70,6 +69,11 @@ impl StreamDeck {
                     .hover(|s| s.bg(theme::close_hover()).text_color(gpui::white())),
             )
     }
+}
+
+/// Las cerezas a todo color con la captura activa y en gris sin ella.
+pub(super) fn dim_when_inactive(logo: Img, active: bool) -> Img {
+    logo.grayscale(!active).opacity(if active { 1. } else { 0.6 })
 }
 
 /// Botón de ventana. El clic lo gestiona Windows a través de `area`.
