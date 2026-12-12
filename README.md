@@ -4,6 +4,8 @@
 
 StreamDeck virtual para Windows: asigna acciones a teclas (por defecto F1–F12) y lánzalas desde cualquier aplicación. Interfaz hecha con [GPUI](https://gpui.rs) en Rust.
 
+![Ventana de Virtual StreamDeck con doce slots](assets/captura.png)
+
 ## Descarga
 En [Releases](../../releases) está `VirtualStreamDeck.exe` listo para usar (Windows x64).
 
